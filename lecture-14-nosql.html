@@ -1,0 +1,2278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 24 Study Guide — NoSQL Databases &amp; Big Data Storage Systems</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --sidebar-bg: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #e2e8f0;
+      --inline-code-text: #0f172a;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
+      --radius: 10px;
+      --sidebar-width: 290px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --sidebar-bg: #0f172a;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: #172554;
+      --accent-border: #1d4ed8;
+      --teal: #2dd4bf;
+      --teal-soft: #042f2e;
+      --teal-border: #115e59;
+      --amber: #fbbf24;
+      --amber-soft: #271c05;
+      --amber-border: #78350f;
+      --rose: #fb7185;
+      --rose-soft: #2d0b14;
+      --rose-border: #881337;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #93c5fd;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--teal));
+      z-index: 1200;
+      transition: width 0.08s linear;
+    }
+
+    /* Mobile top bar */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 950;
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .mobile-bar-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      transition: transform 0.22s ease;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.1rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-kicker {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+    }
+
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.3;
+      margin: 0 0 0.75rem;
+    }
+
+    .sidebar-controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .nav-filter {
+      flex: 1;
+      width: 100%;
+      padding: 0.42rem 0.65rem;
+      font-size: 0.82rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .nav-filter:focus {
+      border-color: var(--accent);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem 0.65rem 1.5rem;
+    }
+
+    .nav-group-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 0.85rem 0.65rem 0.3rem;
+    }
+
+    .nav-link {
+      display: block;
+      padding: 0.4rem 0.65rem;
+      margin: 0.1rem 0;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      line-height: 1.35;
+      color: var(--text-muted);
+      text-decoration: none;
+      border-left: 3px solid transparent;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .nav-link:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .nav-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      border-left-color: var(--accent);
+    }
+
+    .nav-link.sub {
+      padding-left: 1.35rem;
+      font-size: 0.79rem;
+    }
+
+    .nav-link.addendum.active {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-left-color: var(--teal);
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.55);
+      z-index: 980;
+    }
+
+    /* Main Content */
+    .main {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      padding: 2.25rem 2.5rem 5rem;
+      min-width: 0;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    /* Hero Header */
+    .doc-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 2rem 2.1rem;
+      margin-bottom: 2.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .doc-kicker {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 0.35rem;
+    }
+
+    .doc-subkicker {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 0.55rem;
+    }
+
+    .doc-hero h1 {
+      font-size: clamp(1.65rem, 3vw, 2.2rem);
+      line-height: 1.22;
+      margin: 0 0 0.9rem;
+      letter-spacing: -0.02em;
+    }
+
+    .doc-subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      line-height: 1.6;
+    }
+
+    /* Sections */
+    .study-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.85rem 2rem;
+      margin-bottom: 1.75rem;
+      box-shadow: var(--shadow-sm);
+      scroll-margin-top: 1.5rem;
+    }
+
+    .study-section.addendum-section {
+      border-top: 3px solid var(--teal);
+    }
+
+    h2 {
+      font-size: 1.42rem;
+      line-height: 1.3;
+      margin: 0 0 1.05rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 2px solid var(--border);
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    h3 {
+      font-size: 1.12rem;
+      line-height: 1.35;
+      margin: 1.65rem 0 0.75rem;
+      color: var(--accent);
+      scroll-margin-top: 1.5rem;
+    }
+
+    .addendum-section h3 {
+      color: var(--teal);
+    }
+
+    h4 {
+      font-size: 1rem;
+      margin: 1.25rem 0 0.55rem;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Definition Cards & Bullets */
+    .def-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin: 1rem 0 1.15rem;
+    }
+
+    .def-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+    }
+
+    .def-card.teal {
+      border-left-color: var(--teal);
+    }
+
+    .def-card.amber {
+      border-left-color: var(--amber);
+    }
+
+    .def-card.rose {
+      border-left-color: var(--rose);
+      background: var(--rose-soft);
+      border-color: var(--rose-border);
+      border-left-width: 4px;
+    }
+
+    .def-term {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    ul.clean-list {
+      margin: 0.75rem 0 1.15rem;
+      padding-left: 1.35rem;
+    }
+
+    ul.clean-list li {
+      margin-bottom: 0.65rem;
+    }
+
+    ul.clean-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 9px;
+      padding: 1rem 1.2rem;
+      margin: 1.2rem 0;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+    }
+
+    .callout.amber {
+      border-color: var(--amber-border);
+      background: var(--amber-soft);
+    }
+
+    .callout.teal {
+      border-color: var(--teal-border);
+      background: var(--teal-soft);
+    }
+
+    .callout.rose {
+      border-color: var(--rose-border);
+      background: var(--rose-soft);
+    }
+
+    .callout-label {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.1rem 0 1.35rem;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+      line-height: 1.55;
+      background: var(--surface);
+    }
+
+    th, td {
+      padding: 0.75rem 0.9rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--text);
+      border-bottom: 2px solid var(--border-strong);
+      white-space: normal;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:nth-child(even) {
+      background: rgba(148, 163, 184, 0.05);
+    }
+
+    /* Inline Code & Code Blocks */
+    code {
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      padding: 0.14em 0.38em;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    pre.code-block {
+      margin: 1rem 0 1.2rem;
+      padding: 1.05rem 1.2rem;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 9px;
+      overflow-x: auto;
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      border: 1px solid var(--border-strong);
+    }
+
+    pre.code-block code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+      word-break: normal;
+    }
+
+    .code-line {
+      display: block;
+      padding: 0.12rem 0.45rem;
+      margin: 0 -0.45rem;
+      border-radius: 5px;
+      border-left: 3px solid transparent;
+      transition: background 0.18s, border-color 0.18s;
+    }
+
+    .code-line.active-line {
+      background: rgba(59, 130, 246, 0.25);
+      border-left-color: #60a5fa;
+    }
+
+    /* Math Styling (No external libraries) */
+    .math {
+      font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+      font-size: 1.04em;
+      white-space: nowrap;
+      padding: 0 0.08em;
+    }
+
+    .math var {
+      font-style: italic;
+    }
+
+    .math sub, .math sup {
+      font-size: 0.74em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+    }
+
+    .math sup {
+      top: -0.48em;
+    }
+
+    .math sub {
+      bottom: -0.25em;
+    }
+
+    .formula-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 0.95rem 1.2rem;
+      margin: 1rem 0 1.2rem;
+      text-align: center;
+      font-size: 1.02rem;
+      overflow-x: auto;
+    }
+
+    /* Diagrams */
+    .diagram-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.1rem 0.9rem;
+      margin: 1.2rem 0 1.35rem;
+    }
+
+    .diagram-caption {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ObjectId Byte Bar */
+    .byte-bar {
+      display: flex;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      margin: 0.4rem 0 0.5rem;
+      font-size: 0.82rem;
+    }
+
+    .byte-seg {
+      padding: 0.65rem 0.5rem;
+      text-align: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      line-height: 1.3;
+    }
+
+    .byte-seg:last-child {
+      border-right: none;
+    }
+
+    .byte-seg strong {
+      display: block;
+      font-size: 0.84rem;
+    }
+
+    .byte-ts { flex: 4; background: #2563eb; }
+    .byte-node { flex: 3; background: #0f766e; }
+    .byte-pid { flex: 2; background: #7c3aed; }
+    .byte-cnt { flex: 3; background: #d97706; }
+
+    .byte-total {
+      text-align: right;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Interactive Step-Through */
+    .stepper {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 1.1rem 1.2rem;
+      margin: 1.15rem 0 1.35rem;
+    }
+
+    .stepper-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .stepper-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+
+    .stepper-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .step-btn {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+
+    .step-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .step-pill {
+      min-width: 2rem;
+      padding: 0.3rem 0.55rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .step-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.8rem 0.9rem;
+      font-size: 0.89rem;
+      line-height: 1.5;
+      transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+    }
+
+    .step-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-sm);
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.15rem 0.48rem;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .step-card.active .step-badge {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* SVG Dynamic States */
+    .svg-box {
+      fill: var(--surface);
+      stroke: var(--border-strong);
+      stroke-width: 1.6;
+    }
+
+    .svg-box-accent {
+      fill: var(--accent-soft);
+      stroke: var(--accent);
+      stroke-width: 1.8;
+    }
+
+    .svg-box-teal {
+      fill: var(--teal-soft);
+      stroke: var(--teal);
+      stroke-width: 1.8;
+    }
+
+    .svg-text {
+      fill: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .svg-muted {
+      fill: var(--text-muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .svg-stage {
+      opacity: 0.42;
+      transition: opacity 0.2s ease;
+    }
+
+    .svg-stage.active {
+      opacity: 1;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .mobile-bar {
+        display: flex;
+      }
+
+      .sidebar {
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+        box-shadow: var(--shadow-md);
+      }
+
+      .sidebar-backdrop.open {
+        display: block;
+      }
+
+      .main {
+        margin-left: 0;
+        padding: 1.4rem 1.1rem 4rem;
+      }
+
+      .study-section, .doc-hero {
+        padding: 1.35rem 1.2rem;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .byte-bar {
+        flex-direction: column;
+      }
+      .byte-seg {
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      }
+      .byte-seg:last-child {
+        border-bottom: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+  <!-- Mobile Top Bar -->
+  <header class="mobile-bar">
+    <button class="icon-btn" id="menuToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰ Sections</button>
+    <div class="mobile-bar-title">Ch. 24: NoSQL Study Guide</div>
+    <button class="icon-btn" id="themeToggleMobile" type="button" aria-label="Toggle dark mode">◐ Theme</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="layout">
+    <!-- Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Study Guide Navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-kicker">Distributed Database Systems</div>
+        <h2 class="sidebar-title" style="border:none; padding:0; font-size:1rem;">Chapter 24 Study Guide</h2>
+        <div class="sidebar-controls">
+          <input type="search" id="navFilter" class="nav-filter" placeholder="Filter sections..." aria-label="Filter navigation sections" />
+          <button class="icon-btn" id="themeToggle" type="button" title="Toggle light/dark theme" aria-label="Toggle dark mode">◐</button>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group-label">Core Study Guide</div>
+        <a class="nav-link" href="#sec-1">1. Introduction to NoSQL Systems</a>
+        <a class="nav-link" href="#sec-2">2. Emergence of NoSQL Systems</a>
+        <a class="nav-link" href="#sec-3">3. Categories and Pioneers</a>
+        <a class="nav-link" href="#sec-4">4. Distributed Characteristics</a>
+        <a class="nav-link sub" href="#sec-4-1">4.1 Scalability &amp; Live Redistribution</a>
+        <a class="nav-link sub" href="#sec-4-2">4.2 Availability &amp; Eventual Consistency</a>
+        <a class="nav-link sub" href="#sec-4-3">4.3 Replication Models</a>
+        <a class="nav-link sub" href="#sec-4-4">4.4 Sharding &amp; Data Access</a>
+        <a class="nav-link" href="#sec-5">5. The CAP Theorem &amp; Consistency</a>
+        <a class="nav-link" href="#sec-6">6. Document-Based &amp; MongoDB (24.3)</a>
+        <a class="nav-link sub" href="#sec-6-1">MongoDB Data Model (24.3.1)</a>
+        <a class="nav-link sub" href="#sec-6-2">MongoDB CRUD Operations (24.3.2)</a>
+        <a class="nav-link sub" href="#sec-6-3">Atomicity, Replica Sets &amp; Sharding</a>
+        <a class="nav-link" href="#sec-7">7. Key-Value Stores (24.4)</a>
+        <a class="nav-link sub" href="#sec-7-1">Amazon DynamoDB (24.4.1)</a>
+        <a class="nav-link sub" href="#sec-7-2">Voldemort Key-Value Store (24.4.2)</a>
+        <a class="nav-link sub" href="#sec-7-3">Other Notable Stores (24.4.3)</a>
+        <a class="nav-link" href="#sec-8">8. Wide-Column &amp; HBase (24.5)</a>
+        <a class="nav-link sub" href="#sec-8-1">HBase Data Model &amp; CRUD</a>
+        <a class="nav-link sub" href="#sec-8-2">Storage &amp; Distributed Architecture</a>
+        <a class="nav-link" href="#sec-9">9. Graph Databases &amp; Neo4j (24.6)</a>
+        <a class="nav-link sub" href="#sec-9-1">Neo4j Data Model &amp; ER/EER</a>
+        <a class="nav-link sub" href="#sec-9-2">Cypher Query Language (24.6.2)</a>
+        <a class="nav-link sub" href="#sec-9-3">Interfaces &amp; Distributed (24.6.3)</a>
+        <a class="nav-link" href="#sec-10">10. Master Comparison</a>
+
+        <div class="nav-group-label">L14 Exam Revision Addendum</div>
+        <a class="nav-link addendum" href="#sec-11">11. L14 Slide Gaps &amp; Errors</a>
+        <a class="nav-link addendum" href="#sec-12">12. L14 Quick-Memorization Summary</a>
+        <a class="nav-link addendum" href="#sec-13">13. L14 Slide Commands &amp; Queries</a>
+      </nav>
+    </aside>
+
+    <!-- Main Study Content -->
+    <main class="main">
+      <div class="container">
+        <!-- Title Header -->
+        <header class="doc-hero">
+          <div class="doc-kicker">DISTRIBUTED DATABASE SYSTEMS</div>
+          <div class="doc-subkicker">CHAPTER 24 STUDY GUIDE</div>
+          <h1>NoSQL Databases &amp; Big Data Storage Systems</h1>
+          <p class="doc-subtitle">
+            Complete Study Guide: Introduction, Emergence, Categories, Distributed Characteristics, CAP Theorem,
+            Document Stores (MongoDB), Key-Value Stores (DynamoDB &amp; Voldemort), Wide-Column Stores
+            (HBase), and Graph Databases (Neo4j)
+          </p>
+        </header>
+
+        <!-- SECTION 1 -->
+        <section class="study-section" id="sec-1">
+          <h2>1. Introduction to NoSQL Systems</h2>
+          <p>
+            NoSQL systems were developed to manage massive volumes of data in organizations such as
+            Google, Amazon, Facebook, and Twitter, powering applications like social media, web links, user
+            profiles, marketing and sales, posts and tweets, road maps, and e-mail. The term NoSQL stands for
+            Not Only SQL-not "No to SQL"-indicating that modern applications often use non-relational
+            systems alongside traditional relational SQL databases to augment their data management needs.
+          </p>
+          <p>
+            Most NoSQL systems are distributed databases or distributed storage systems. To operate reliably at
+            massive scale, they shift priorities away from traditional relational database management systems
+            (RDBMS):
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Traditional SQL (RDBMS) Emphasis</th>
+                  <th>NoSQL Emphasis</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Structured data:</strong> Rigid, predefined schemas using tables, rows, and columns.</td>
+                  <td><strong>Semistructured data:</strong> Flexible formats (documents, key-value pairs, graphs) without fixed schemas.</td>
+                </tr>
+                <tr>
+                  <td><strong>Immediate consistency:</strong> Strict synchronization so every user sees updated data instantaneously.</td>
+                  <td><strong>Availability &amp; replication:</strong> Copying data across nodes so the system stays online even during failures.</td>
+                </tr>
+                <tr>
+                  <td><strong>Powerful query languages:</strong> Complex joins, nested queries, and aggregations via SQL.</td>
+                  <td><strong>High performance &amp; scalability:</strong> Fast read/write operations that scale horizontally across servers.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 2 -->
+        <section class="study-section" id="sec-2">
+          <h2>2. Emergence of NoSQL Systems</h2>
+          <p>
+            Real-world web applications exposed clear limitations in traditional relational databases when storing
+            vast amounts of varied data:
+          </p>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Free E-mail Services (e.g., Gmail, Yahoo Mail):</span> With millions of users holding thousands of
+              messages each, a relational SQL system is often inappropriate because (1) SQL systems carry
+              heavy overhead-such as complex query processors and strict concurrency control-that simple
+              inbox lookups do not need; and (2) the relational model is too restrictive. Even newer object-relational
+              systems still enforce predefined schemas, whereas many NoSQL systems are
+              schemaless.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Social Media Platforms (e.g., Facebook):</span> Millions of users submit posts containing text, images,
+              and videos that must be routed quickly to followers' feeds based on social relationships. Because
+              user profiles, relationships, and media posts have very different access patterns, such applications
+              typically rely on multiple types of databases and storage systems working together.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3 -->
+        <section class="study-section" id="sec-3">
+          <h2>3. Categories and Pioneers of NoSQL Systems</h2>
+          <p>
+            Major technology companies built in-house storage systems to solve their scaling challenges,
+            establishing the four primary categories of NoSQL databases:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Pioneer / Origin</th>
+                  <th>Examples</th>
+                  <th>Core Concept</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Column-Based (Wide-Column / Column-Family)</strong></td>
+                  <td>Google</td>
+                  <td>BigTable (proprietary), Apache HBase (open source)</td>
+                  <td>Organizes data by column families rather than flat rows; ideal for massive, sparse datasets (e.g., Gmail, Maps, web indexing).</td>
+                </tr>
+                <tr>
+                  <td><strong>Key-Value Stores (Key-Tuple / Key-Object)</strong></td>
+                  <td>Amazon</td>
+                  <td>DynamoDB</td>
+                  <td>Stores data as unique key-value pairs for ultra-fast, direct lookups at cloud scale.</td>
+                </tr>
+                <tr>
+                  <td><strong>Document-Based (Document Stores)</strong></td>
+                  <td>Independent software vendors</td>
+                  <td>MongoDB, CouchDB</td>
+                  <td>Stores self-describing, semistructured documents (such as JSON-like objects) without rigid table schemas.</td>
+                </tr>
+                <tr>
+                  <td><strong>Graph-Based (Graph Databases)</strong></td>
+                  <td>Various</td>
+                  <td>Neo4j, GraphBase</td>
+                  <td>Models data as nodes and edges to efficiently store and traverse complex relationships.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <span class="callout-label">Hybrids and Legacy Non-Relational Systems:</span> Some NoSQL databases blend multiple models-Apache
+            Cassandra (originally developed at Facebook) combines key-value and column-based
+            concepts, while OrientDB integrates ideas from several categories. Additionally, object databases and
+            native XML databases can technically be classified as NoSQL, though they generally lack the high-performance,
+            distributed replication, and scalability characteristics of modern NoSQL systems.
+          </div>
+        </section>
+
+        <!-- SECTION 4 -->
+        <section class="study-section" id="sec-4">
+          <h2>4. Distributed Characteristics of NoSQL Systems</h2>
+
+          <h3 id="sec-4-1">4.1 Scalability and Live Data Redistribution</h3>
+          <p>
+            Distributed systems scale in two ways: vertical scalability (upgrading CPU, RAM, or disk on existing
+            nodes) and horizontal scalability (adding more nodes to share storage and processing). NoSQL
+            systems rely on horizontal scalability while operational, requiring techniques that redistribute existing
+            data to new nodes without downtime:
+          </p>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Consistent Hashing:</span> Keys and nodes are mapped onto a logical ring. When a new node joins, it
+              takes over only a small arc of keys from its immediate neighbor rather than reshuffling the entire
+              cluster.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Virtual Nodes (vnodes):</span> Each physical server is assigned multiple logical positions around the
+              hash ring so a newly added server pulls balanced chunks of data from many existing nodes in
+              parallel.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Range-Based Sharding &amp; Dynamic Splitting:</span> Data is divided into contiguous key ranges
+              (tablets, regions, or chunks) that split and stream to new nodes in the background.
+            </div>
+          </div>
+
+          <div class="callout">
+            <span class="callout-label">How Consistent Hashing Moves Existing Data Without Downtime:</span> When a new node joins a
+            database cluster, it must receive the existing keys that now fall into its hash range-otherwise
+            lookups routed to it would fail. Clusters handle this in three stages: (1) Background streaming copies
+            the key range while the old node continues serving reads; (2) Live write capture forwards or queues
+            incoming writes for that range so updates are not lost; and (3) Cutover and cleanup switches routing
+            to the new node and deletes the old copies from the previous owner.
+          </div>
+
+          <!-- Interactive 3-Stage Step-Through -->
+          <div class="stepper" id="chStepper">
+            <div class="stepper-header">
+              <div class="stepper-title">Step-Through: 3 Stages of Live Data Redistribution</div>
+              <div class="stepper-controls">
+                <button class="step-btn" id="chPrev" type="button">← Back</button>
+                <button class="step-pill active" data-ch-step="1" type="button" aria-label="Stage 1">1</button>
+                <button class="step-pill" data-ch-step="2" type="button" aria-label="Stage 2">2</button>
+                <button class="step-pill" data-ch-step="3" type="button" aria-label="Stage 3">3</button>
+                <button class="step-btn" id="chNext" type="button">Next →</button>
+              </div>
+            </div>
+
+            <svg class="diagram-svg" viewBox="0 0 720 190" role="img" aria-label="Three stages of consistent hashing live data redistribution">
+              <defs>
+                <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+                <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+                </marker>
+                <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+                </marker>
+              </defs>
+
+              <!-- Core Nodes -->
+              <rect x="24" y="64" width="166" height="82" rx="10" class="svg-box" />
+              <text x="107" y="99" text-anchor="middle" font-size="14" font-weight="700" class="svg-text">Old Node</text>
+              <text x="107" y="120" text-anchor="middle" font-size="11.5" class="svg-muted">Previous owner</text>
+
+              <rect x="275" y="10" width="170" height="40" rx="8" class="svg-box-accent" />
+              <text x="360" y="35" text-anchor="middle" font-size="12.5" font-weight="700" class="svg-text">Reads &amp; Writes</text>
+
+              <rect x="530" y="64" width="166" height="82" rx="10" class="svg-box-teal" />
+              <text x="613" y="99" text-anchor="middle" font-size="14" font-weight="700" class="svg-text">New Node</text>
+              <text x="613" y="120" text-anchor="middle" font-size="11.5" class="svg-muted">Joining cluster</text>
+
+              <!-- Stage 1 -->
+              <g class="svg-stage active" data-ch-svg="1">
+                <line x1="275" y1="34" x2="122" y2="62" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#arrowBlue)" />
+                <text x="165" y="35" text-anchor="middle" font-size="11" font-weight="600" fill="#2563eb">serves reads</text>
+                <line x1="194" y1="95" x2="524" y2="95" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrowBlue)" />
+                <text x="360" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2563eb">(1) Background streaming copies key range</text>
+              </g>
+
+              <!-- Stage 2 -->
+              <g class="svg-stage" data-ch-svg="2">
+                <line x1="194" y1="125" x2="524" y2="125" stroke="#d97706" stroke-width="2.5" marker-end="url(#arrowAmber)" />
+                <text x="360" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="#d97706">(2) Live write capture forwards or queues incoming writes</text>
+              </g>
+
+              <!-- Stage 3 -->
+              <g class="svg-stage" data-ch-svg="3">
+                <line x1="445" y1="34" x2="598" y2="62" stroke="#0f766e" stroke-width="2.4" marker-end="url(#arrowTeal)" />
+                <text x="558" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">(3) Switches routing</text>
+                <text x="107" y="170" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">Deletes old copies</text>
+              </g>
+            </svg>
+
+            <div class="step-grid">
+              <div class="step-card active" data-ch-card="1">
+                <span class="step-badge">Stage 1</span>
+                <div><strong>Background streaming</strong> copies the key range while the old node continues serving reads</div>
+              </div>
+              <div class="step-card" data-ch-card="2">
+                <span class="step-badge">Stage 2</span>
+                <div><strong>Live write capture</strong> forwards or queues incoming writes for that range so updates are not lost</div>
+              </div>
+              <div class="step-card" data-ch-card="3">
+                <span class="step-badge">Stage 3</span>
+                <div><strong>Cutover and cleanup</strong> switches routing to the new node and deletes the old copies from the previous owner</div>
+              </div>
+            </div>
+          </div>
+
+          <h3 id="sec-4-2">4.2 Availability, Transparent Replication, and Eventual Consistency</h3>
+          <p>
+            To maintain continuous availability, NoSQL systems use transparent replication-automatically
+            copying data across two or more nodes behind the scenes so applications interact with the database
+            as if it were a single system. If one node fails, another seamlessly serves the data.
+          </p>
+          <p>
+            Replication boosts read performance (reads can be served by any replica) but complicates writes
+            (updates must be applied to every copy). Enforcing strict serializable consistency across all replicas
+            slows down writes, so many NoSQL systems adopt eventual consistency: writes return quickly, and
+            updates propagate asynchronously in the background. If no new updates occur, all replicas are
+            guaranteed to converge to the same latest value eventually.
+          </p>
+
+          <h3 id="sec-4-3">4.3 Replication Models</h3>
+          <p>
+            NoSQL systems primarily use two replication architectures to coordinate reads and writes across
+            replicas:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Characteristic</th>
+                  <th>Master-Slave Replication</th>
+                  <th>Master-Master Replication</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Write Handling</strong></td>
+                  <td>All writes go to the single master copy, then propagate to slave copies (usually via eventual consistency).</td>
+                  <td>Writes are accepted at any replica node, maximizing write availability.</td>
+                </tr>
+                <tr>
+                  <td><strong>Read Handling</strong></td>
+                  <td>Either read from the master only (always latest, but can bottleneck) or read from slaves (faster, but may return stale values).</td>
+                  <td>Reads are served from any replica node, though different nodes may temporarily show different values.</td>
+                </tr>
+                <tr>
+                  <td><strong>Write Conflicts</strong></td>
+                  <td>Avoided, since only one master processes writes.</td>
+                  <td>Possible when users concurrently update the same item on different nodes.</td>
+                </tr>
+                <tr>
+                  <td><strong>Conflict Resolution</strong></td>
+                  <td>Not required.</td>
+                  <td>Required: Must implement a reconciliation method to resolve conflicting writes.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="sec-4-4">4.4 Sharding of Files and High-Performance Data Access</h3>
+          <p>
+            When a collection contains millions of records accessed concurrently by thousands of users, storing it
+            on a single node is impractical. Sharding (horizontal partitioning) splits records across multiple nodes
+            to distribute load. Combining sharding (load balancing) with replication (availability) allows NoSQL
+            systems to scale both throughput and fault tolerance.
+          </p>
+          <p>
+            Because most NoSQL operations retrieve individual records by their object key <span class="math"><var>K</var></span> rather than
+            complex SQL conditions, systems rely on two primary access methods (supplemented by secondary
+            indexes for non-key attributes):
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Access Technique</th>
+                  <th>How It Locates Data</th>
+                  <th>Best Use Case</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Hashing</strong></td>
+                  <td>Applies a hash function <span class="math"><var>h</var>(<var>K</var>)</span> to the key <span class="math"><var>K</var></span>; the resulting value directly determines the storage location.</td>
+                  <td>Fast exact-match lookups and even data distribution.</td>
+                </tr>
+                <tr>
+                  <td><strong>Range Partitioning</strong></td>
+                  <td>Assigns contiguous key intervals to locations-for example, location <span class="math"><var>i</var></span> stores keys where <span class="math"><var>K</var><sub><var>i</var> min</sub> &le; <var>K</var> &le; <var>K</var><sub><var>i</var> max</sub></span>.</td>
+                  <td>Range queries retrieving multiple consecutive objects.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 5 -->
+        <section class="study-section" id="sec-5">
+          <h2>5. The CAP Theorem &amp; Consistency Models</h2>
+          <p>
+            Distributed concurrency control methods can enforce serializability (the strongest consistency level)
+            across replicated data, but coordinating locks and updates across nodes introduces heavy overhead
+            that undermines the speed and availability benefits of replication. Consequently, distributed systems
+            choose along a spectrum from strong consistency to weak consistency (most notably eventual
+            consistency).
+          </p>
+
+          <h3>The Three Properties of CAP</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Consistency (C):</span> All nodes see the same copies of a replicated data item at the same time.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Availability (A):</span> Every read or write request either succeeds or receives a clear response that the
+              operation cannot be completed (no indefinite stalling).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Partition Tolerance (P):</span> The system continues operating even if a network fault splits nodes into
+              two or more isolated partitions that can only communicate internally.
+            </div>
+          </div>
+
+          <div class="callout amber">
+            <span class="callout-label">Core Rule:</span> No distributed system with data replication can guarantee C, A, and P simultaneously.
+            Designers must choose two. Traditional SQL systems typically prioritize Consistency (via ACID),
+            whereas many NoSQL systems prioritize Availability and Partition Tolerance (AP) and adopt eventual
+            consistency.
+          </div>
+
+          <!-- CAP Triangle Inline SVG -->
+          <div class="diagram-card">
+            <div class="diagram-caption">CAP Theorem Properties &amp; Trade-off</div>
+            <svg class="diagram-svg" viewBox="0 0 640 260" role="img" aria-label="CAP Theorem triangle showing Consistency, Availability, and Partition Tolerance">
+              <polygon points="320,56 155,204 485,204" fill="none" stroke="#94a3b8" stroke-width="2.2" />
+              <line x1="155" y1="204" x2="485" y2="204" stroke="#0f766e" stroke-width="4" />
+
+              <!-- Top Vertex: C -->
+              <rect x="225" y="14" width="190" height="38" rx="19" class="svg-box-accent" />
+              <text x="320" y="38" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Consistency (C)</text>
+
+              <!-- Bottom-Left Vertex: A -->
+              <rect x="40" y="192" width="190" height="38" rx="19" class="svg-box-teal" />
+              <text x="135" y="216" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Availability (A)</text>
+
+              <!-- Bottom-Right Vertex: P -->
+              <rect x="400" y="192" width="210" height="38" rx="19" class="svg-box-teal" />
+              <text x="505" y="216" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Partition Tolerance (P)</text>
+
+              <!-- Center Rule -->
+              <text x="320" y="138" text-anchor="middle" font-size="13" font-weight="700" class="svg-text">Core Rule</text>
+              <text x="320" y="158" text-anchor="middle" font-size="12" class="svg-muted">Designers must choose two</text>
+
+              <!-- SQL / NoSQL Labels -->
+              <text x="125" y="95" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2563eb">Traditional SQL: Consistency (via ACID)</text>
+              <text x="320" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#0f766e">Many NoSQL Systems: AP + Eventual Consistency</text>
+            </svg>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Exact Meaning &amp; Distinction</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>CAP Consistency</strong></td>
+                  <td>All replicated copies of the same data item across distributed nodes hold the same value.</td>
+                </tr>
+                <tr>
+                  <td><strong>ACID Consistency</strong></td>
+                  <td>A transaction does not violate any schema integrity constraints (such as foreign keys, domain rules, or uniqueness). The two only overlap if replica synchronization is treated as a specified constraint.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 6 -->
+        <section class="study-section" id="sec-6">
+          <h2>6. Document-Based NoSQL Systems &amp; MongoDB (24.3)</h2>
+          <p>
+            Document stores organize data into collections of similar, self-describing documents (commonly in
+            JSON). Structurally, documents resemble nested complex objects or XML trees, but unlike object
+            databases or schema-bound XML (DTD/XSD), document stores require no predefined schema.
+            Documents in the same collection can have different fields, and the system automatically extracts
+            attribute names so users can build indexes on them.
+          </p>
+
+          <h3 id="sec-6-1">MongoDB Data Model (24.3.1)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">BSON (Binary JSON):</span> MongoDB's internal binary storage format-more storage-efficient than
+              plain JSON and supports additional data types.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Collections &amp; Capping:</span> Created with <code>db.createCollection("project", { capped: true, size: 1310720, max: 500})</code>. A capped collection enforces fixed upper limits on storage bytes
+              (<code>size</code>) and document count (<code>max</code>).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Document Identity (<code>_id</code> / <code>ObjectId</code>):</span> Every document has a unique, automatically indexed
+              <code>_id</code> field (similar to a primary key). It can be user-defined (e.g., <code>"P1"</code>, <code>"W1"</code>) or system-generated
+              by combining: <span class="math">Timestamp (4 bytes) + Node ID (3 bytes) + Process ID (2 bytes) + Counter (3 bytes) = 12 bytes</span>.
+              (Note: The textbook contains a typo stating "16-byte Id value"; <span class="math">4 + 3 + 2 + 3 = 12 bytes</span>.)
+              <div class="byte-bar" aria-label="12-byte MongoDB ObjectId layout">
+                <div class="byte-seg byte-ts"><strong>Timestamp</strong>4 bytes</div>
+                <div class="byte-seg byte-node"><strong>Node ID</strong>3 bytes</div>
+                <div class="byte-seg byte-pid"><strong>Process ID</strong>2 bytes</div>
+                <div class="byte-seg byte-cnt"><strong>Counter</strong>3 bytes</div>
+              </div>
+              <div class="byte-total">Total = 4 + 3 + 2 + 3 = 12 bytes</div>
+            </div>
+          </div>
+
+          <h4>Three Relationship Modeling Patterns (Figure 24.1)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Design Pattern</th>
+                  <th>Collections</th>
+                  <th>Structure &amp; Trade-offs</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>(a) Denormalized (Embedded)</strong></td>
+                  <td>1 (<code>project</code>)</td>
+                  <td>Embeds an array of worker subdocuments (<code>Workers: [ { Ename, Hours }, .. ))</code> directly inside each project. Fast single-read access; no separate worker collection needed.</td>
+                </tr>
+                <tr>
+                  <td><strong>(b) Embedded References</strong></td>
+                  <td>2 (<code>project</code>, <code>worker</code>)</td>
+                  <td>Project holds an array of worker IDs (<code>Worker Ids: ["W1", "W2"]</code>) pointing to separate documents in <code>worker</code>. Avoids duplicating worker details inside projects.</td>
+                </tr>
+                <tr>
+                  <td><strong>(c) 1NF-Style Normalized</strong></td>
+                  <td>2 (<code>project</code>, <code>worker</code>)</td>
+                  <td>Each worker document stores a parent reference (<code>ProjectId: "P1"</code>). Caveat: Not fully normalized for M:N relationships an employee on 3 projects needs 3 separate worker documents. Full M:N normalization requires 3 collections (<code>project</code>, <code>employee</code>, <code>works_on</code>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Because MongoDB collections do not enforce a schema, whichever design pattern you choose must
+            be enforced consistently by your application code on every insert.
+          </p>
+
+          <h3 id="sec-6-2">MongoDB CRUD Operations (24.3.2)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Operation</th>
+                  <th>Textbook Syntax</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Create</strong></td>
+                  <td><code>db.&lt;col&gt;.insert(&lt;doc(s)&gt;)</code></td>
+                  <td>Inserts a single document or an array <code>[ ]</code> of documents.</td>
+                </tr>
+                <tr>
+                  <td><strong>Read</strong></td>
+                  <td><code>db.&lt;col&gt;.find(&lt;condition&gt;)</code></td>
+                  <td>Returns all documents matching a Boolean field condition.</td>
+                </tr>
+                <tr>
+                  <td><strong>Update</strong></td>
+                  <td><code>db.&lt;col&gt;.update(&lt;cond&gt;, &lt;upd&gt;)</code></td>
+                  <td>Modifies specific fields via <code>$set</code>, or replaces the entire document (keeping its <code>_id</code>) if <code>$set</code> is omitted.</td>
+                </tr>
+                <tr>
+                  <td><strong>Delete</strong></td>
+                  <td><code>db.&lt;col&gt;.remove(&lt;condition&gt;)</code></td>
+                  <td>Removes all documents satisfying the Boolean condition.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="sec-6-3">Distributed Characteristics: Atomicity, Replica Sets &amp; Sharding (24.3.3)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Atomicity &amp; Transactions:</span> Single-document updates are atomic; multi-document transactions
+              use a two-phase commit (2PC) pattern. The textbook notes "most" updates are atomic because
+              read-modify-write cycles in application code, multi-document updates, unacknowledged replica
+              rollbacks, or oversized chunked files (GridFS) break single-operation atomicity.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Replica Sets (Master-Slave Variation):</span> Consists of 1 Primary and at least 1 Secondary, with a
+              minimum of 3 voting participants. Total voting members <span class="math"><var>n</var> = <var>i</var> + 1</span> must be odd; if even, add an
+              arbiter (holds no data, votes only in elections).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Why Odd <span class="math"><var>n</var></span> Matters (CAP CP Behavior):</span> Electing a primary requires a strict majority of all
+              configured members (<span class="math">&lfloor;<var>n</var>/2&rfloor; + 1</span>). Randomized election timeouts-not the odd count-break ties
+              between surviving candidates after a crash. The odd count guarantees that in any two-way
+              network partition (e.g., 3 vs. 2 or 4 vs. 1), one side always holds a strict majority and keeps
+              accepting writes while the minority side stops writes to prevent split-brain.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Read Preferences:</span> All writes go to the Primary and propagate to Secondaries. Default reads go
+              to the Primary (strong consistency-latest value); optional reads from any replica boost read
+              throughput at the cost of stale reads (eventual consistency).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Sharding + Replication Together:</span> Sharding (horizontal partitioning) splits a collection into
+              disjoint partitions across servers for horizontal scaling and load balancing. Replication happens at
+              the shard level: each shard is its own independent replica set, allowing multiple primaries to
+              handle writes concurrently while keeping each shard fault-tolerant.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Shard Keys, Chunks &amp; Query Router:</span> A shard key must (1) exist in every document and (2) be
+              indexed. Values are divided into logical chunks via range partitioning (best for range queries; hits
+              one shard) or hash partitioning (best for single-document lookups; randomizes load). Multiple
+              chunks live on each physical shard so the balancer can migrate individual chunks smoothly when
+              adding nodes. The query router (<code>mongos</code>) sends targeted queries to specific shards or broadcasts
+              to all shards when the shard key is not constrained.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7 -->
+        <section class="study-section" id="sec-7">
+          <h2>7. NoSQL Key-Value Stores (24.4)</h2>
+          <p>
+            Key-value stores optimize for high performance, availability, and scalability using a minimal model:
+            every data item (value) is bound to a unique key for rapid lookup, often with no query language
+            beyond basic API operations. Values may be unstructured (raw byte arrays interpreted only by the
+            application), semi-structured (JSON), or structured (tuples).
+          </p>
+
+          <h3 id="sec-7-1">Amazon DynamoDB (24.4.1)</h3>
+          <p>
+            Part of AWS/SDK, DynamoDB organizes data into schema-less tables holding self-describing items
+            of (attribute, value) pairs (single-valued or multivalued; JSON supported). The primary key acts
+            as the key and the item as the value. Two primary key types exist:
+          </p>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Hash-Type Primary Key:</span> A single attribute used to build a hash index. Items are not physically
+              ordered by key value; ideal for fast exact lookups.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Hash-and-Range Primary Key (A, B):</span> Attribute A (hash/partition key) determines the storage
+              partition and groups items sharing the same A. Within each A group, items are physically stored in
+              sorted order by B (range/sort key)-e.g., <code>(ItemID, Timestamp)</code> for item versioning. Supports
+              range queries within an A group and additional secondary indexes.
+            </div>
+          </div>
+
+          <h3 id="sec-7-2">Voldemort Key-Value Store (24.4.2)</h3>
+          <p>
+            An Apache 2.0 open-source store (used by LinkedIn, modeled on Amazon's Dynamo) that illustrates
+            the distributed internals hidden in proprietary DynamoDB:
+          </p>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Minimal API &amp; Serialization:</span> Three operations on stores: <code>s.put(k, v)</code>, <code>v = s.get(k)</code>, and
+              <code>s.delete(k)</code>. Keys and values are raw byte arrays internally; Voldemort supports JSON natively
+              and custom formats via a user-supplied <code>Serializer</code> class.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Consistent Hashing (Figure 24.2):</span> Keys hash via <span class="math"><var>h</var>(<var>k</var>)</span> into integers <span class="math">0</span> to <span class="math">2<sup><var>n</var></sup> &minus; 1</span> arranged on a
+              ring. Each node is placed at multiple pseudorandom ring positions (higher-capacity nodes like
+              Node C get more positions). Each item is stored on the first node encountered clockwise from
+              <span class="math"><var>h</var>(<var>k</var>)</span>. Adding a new node (Node D) only migrates a small fraction of keys from neighboring arcs;
+              node failures hand off load clockwise; replication places copies on successive clockwise nodes.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Consistency via Versioning &amp; Read Repair:</span> Concurrent writes to replicas are allowed (favoring
+              AP availability), with each write tagged by a vector clock. On <code>get(k)</code>, if replicas return multiple
+              versions, Voldemort either reconciles them automatically (when one strictly supersedes another)
+              or returns all conflicting versions to the application to merge using domain logic and write back.
+            </div>
+          </div>
+
+          <!-- Consistent Hashing Ring Inline SVG -->
+          <div class="diagram-card">
+            <div class="diagram-caption">Consistent Hashing Ring (Figure 24.2 Concept)</div>
+            <svg class="diagram-svg" viewBox="0 0 660 300" role="img" aria-label="Consistent hashing ring from 0 to 2^n - 1 with nodes, clockwise lookup, and Node D">
+              <defs>
+                <marker id="ringArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+              </defs>
+
+              <!-- Ring -->
+              <circle cx="195" cy="155" r="100" fill="none" stroke="#94a3b8" stroke-width="2.5" />
+
+              <!-- Clockwise Arc Indicator from h(k) to Node D -->
+              <path d="M 164 60 A 100 100 0 0 1 240 66" fill="none" stroke="#2563eb" stroke-width="3.2" marker-end="url(#ringArrow)" />
+
+              <!-- Top 0 / 2^n - 1 Tick -->
+              <line x1="195" y1="47" x2="195" y2="63" stroke="#64748b" stroke-width="2" />
+              <text x="195" y="34" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text">0 / 2ⁿ − 1</text>
+
+              <!-- h(k) marker -->
+              <circle cx="161" cy="61" r="6" fill="#2563eb" />
+              <text x="128" y="54" text-anchor="end" font-size="12" font-weight="700" fill="#2563eb">h(k)</text>
+
+              <!-- Node D (new) -->
+              <circle cx="245" cy="68" r="8" fill="#0f766e" stroke="#ffffff" stroke-width="2" />
+              <text x="260" y="64" text-anchor="start" font-size="11.5" font-weight="700" fill="#0f766e">Node D (new)</text>
+
+              <!-- Node A (2 positions) -->
+              <circle cx="288" cy="119" r="7" fill="#3b82f6" />
+              <text x="302" y="122" text-anchor="start" font-size="11.5" font-weight="600" class="svg-text">Node A</text>
+
+              <circle cx="99" cy="183" r="7" fill="#3b82f6" />
+              <text x="84" y="187" text-anchor="end" font-size="11.5" font-weight="600" class="svg-text">Node A</text>
+
+              <!-- Node C (3 positions — higher capacity) -->
+              <circle cx="288" cy="191" r="7" fill="#d97706" />
+              <text x="302" y="195" text-anchor="start" font-size="11.5" font-weight="700" fill="#d97706">Node C</text>
+
+              <circle cx="152" cy="245" r="7" fill="#d97706" />
+              <text x="139" y="264" text-anchor="end" font-size="11.5" font-weight="700" fill="#d97706">Node C</text>
+
+              <circle cx="108" cy="105" r="7" fill="#d97706" />
+              <text x="93" y="106" text-anchor="end" font-size="11.5" font-weight="700" fill="#d97706">Node C</text>
+
+              <!-- Node B -->
+              <circle cx="238" cy="245" r="7" fill="#7c3aed" />
+              <text x="250" y="264" text-anchor="start" font-size="11.5" font-weight="600" class="svg-text">Node B</text>
+
+              <!-- Center label -->
+              <text x="195" y="151" text-anchor="middle" font-size="12" font-weight="700" class="svg-text">Hash Ring</text>
+              <text x="195" y="168" text-anchor="middle" font-size="11" class="svg-muted">Clockwise ↻</text>
+
+              <!-- Right-hand Notes Box (Strictly from Section 7) -->
+              <rect x="372" y="34" width="272" height="232" rx="10" class="svg-box" />
+              <text x="388" y="60" font-size="12.5" font-weight="700" class="svg-text">Ring Placement &amp; Routing</text>
+              <line x1="388" y1="70" x2="628" y2="70" stroke="#cbd5e1" stroke-width="1" />
+
+              <text x="388" y="94" font-size="11.2" class="svg-muted">• Keys hash via h(k) into 0 to 2ⁿ − 1.</text>
+              <text x="388" y="118" font-size="11.2" class="svg-muted">• Stored on first node encountered</text>
+              <text x="398" y="134" font-size="11.2" class="svg-muted">clockwise from h(k).</text>
+              <text x="388" y="158" font-size="11.2" class="svg-muted">• Higher-capacity Node C gets</text>
+              <text x="398" y="174" font-size="11.2" class="svg-muted">more ring positions.</text>
+              <text x="388" y="198" font-size="11.2" class="svg-muted">• New Node D migrates a small</text>
+              <text x="398" y="214" font-size="11.2" class="svg-muted">fraction of keys from neighbor arcs.</text>
+              <text x="388" y="238" font-size="11.2" class="svg-muted">• Replicas on successive clockwise</text>
+              <text x="398" y="254" font-size="11.2" class="svg-muted">nodes; failures hand off clockwise.</text>
+            </svg>
+          </div>
+
+          <h3 id="sec-7-3">Other Notable Key-Value Stores (24.4.3)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Oracle NoSQL Database:</span> Enterprise key-value store offered alongside Oracle's relational
+              RDBMS.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Redis:</span> Keeps data in main memory (RAM) for ultra-fast caching/storage, while offering master-slave
+              replication, high availability, and persistence by backing up to disk.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Apache Cassandra:</span> Hybrid system combining key-value and column-based features (used by
+              Facebook and others).
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 8 -->
+        <section class="study-section" id="sec-8">
+          <h2>8. Column-Based / Wide-Column NoSQL Systems &amp; HBase (24.5)</h2>
+          <p>
+            Wide-column systems such as Google Big Table (on GFS, powering Gmail), Apache HBase (on
+            HDFS or Amazon S3), and Cassandra-are defined as a sparse, multidimensional, distributed,
+            persistent, sorted map. Unlike flat key-value stores, every cell is addressed by a 5-part
+            multidimensional key:
+          </p>
+          <div class="formula-box">
+            <strong>(Table Name, Row Key, Column Family: Column Qualifier, Timestamp) &rarr; Value</strong>
+          </div>
+
+          <h3 id="sec-8-1">HBase Data Model &amp; CRUD (24.5.1 – 24.5.2)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Namespaces &amp; Tables:</span> A namespace groups related tables (like a relational database). Tables
+              contain self-describing rows identified by a unique string row key that must be lexicographically
+              sortable.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Column Families vs. Column Qualifiers:</span> A full column is written
+              <code>ColumnFamily: ColumnQualifier</code> (e.g., <code>Name: Fname</code>, <code>Details: Salary</code>). Column families must
+              be declared at table creation (cannot be changed later) and act like vertical partitioning (stored in
+              separate HDFS files). Column qualifiers are added dynamically per row, making HBase sparse
+              and self-describing.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Versioning &amp; Timestamps:</span> Cells store multiple timestamped versions (default: milliseconds since
+              Jan 1, 1970 UTC, or explicit Date). Omitting the timestamp retrieves the latest version (or a
+              configured default count).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Low-Level CRUD:</span> <code>create &lt;table&gt;, &lt;cf1&gt;,</code> (declares families only), <code>put &lt;table&gt;, &lt;rowid&gt;, &lt;cf:cq&gt;, &lt;val&gt;</code> (inserts/adds new version), <code>get &lt;table&gt;, &lt;rowid&gt;</code> (one row), and
+              <code>scan &lt;table&gt;</code> (all rows). Joins are left to application code.
+            </div>
+          </div>
+
+          <h3 id="sec-8-2">Storage &amp; Distributed Architecture (24.5.3)</h3>
+
+          <div class="formula-box" style="text-align: left; font-size: 0.94rem;">
+            Table (on HDFS) &rarr; Regions (horizontal ranges of lexicographically sorted row keys) &rarr; Stores (vertical
+            slices: 1 Store per Column Family in that Region) &rarr; 1 MemStore (RAM) + multiple immutable
+            StoreFiles / HFiles
+          </div>
+
+          <!-- HBase Storage Architecture Inline SVG -->
+          <div class="diagram-card">
+            <div class="diagram-caption">HBase Storage Hierarchy</div>
+            <svg class="diagram-svg" viewBox="0 0 780 148" role="img" aria-label="HBase storage hierarchy from Table on HDFS to Regions, Stores, and MemStore plus StoreFiles/HFiles">
+              <defs>
+                <marker id="hbaseArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+              </defs>
+
+              <!-- Box 1: Table -->
+              <rect x="8" y="20" width="132" height="106" rx="10" class="svg-box-accent" />
+              <text x="74" y="66" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Table</text>
+              <text x="74" y="86" text-anchor="middle" font-size="11.5" class="svg-muted">(on HDFS)</text>
+
+              <line x1="140" y1="73" x2="170" y2="73" stroke="#2563eb" stroke-width="2.2" marker-end="url(#hbaseArrow)" />
+
+              <!-- Box 2: Regions -->
+              <rect x="174" y="20" width="176" height="106" rx="10" class="svg-box" />
+              <text x="262" y="47" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Regions</text>
+              <text x="262" y="68" text-anchor="middle" font-size="11" class="svg-muted">horizontal ranges of</text>
+              <text x="262" y="84" text-anchor="middle" font-size="11" class="svg-muted">lexicographically sorted</text>
+              <text x="262" y="100" text-anchor="middle" font-size="11" class="svg-muted">row keys</text>
+
+              <line x1="350" y1="73" x2="380" y2="73" stroke="#2563eb" stroke-width="2.2" marker-end="url(#hbaseArrow)" />
+
+              <!-- Box 3: Stores -->
+              <rect x="384" y="20" width="182" height="106" rx="10" class="svg-box" />
+              <text x="475" y="47" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text">Stores</text>
+              <text x="475" y="68" text-anchor="middle" font-size="11" class="svg-muted">vertical slices: 1 Store</text>
+              <text x="475" y="84" text-anchor="middle" font-size="11" class="svg-muted">per Column Family</text>
+              <text x="475" y="100" text-anchor="middle" font-size="11" class="svg-muted">in that Region</text>
+
+              <line x1="566" y1="73" x2="596" y2="73" stroke="#2563eb" stroke-width="2.2" marker-end="url(#hbaseArrow)" />
+
+              <!-- Box 4: MemStore + StoreFiles -->
+              <rect x="600" y="20" width="172" height="106" rx="10" class="svg-box-teal" />
+              <text x="686" y="54" text-anchor="middle" font-size="12" font-weight="700" class="svg-text">1 MemStore (RAM)</text>
+              <text x="686" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">+ multiple immutable</text>
+              <text x="686" y="96" text-anchor="middle" font-size="11.5" font-weight="600" class="svg-text">StoreFiles / HFiles</text>
+            </svg>
+          </div>
+
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Region Servers &amp; Master Server:</span> A Region Server typically hosts many regions (while each
+              region is served by one Region Server at a time). The Master Server monitors Region Servers,
+              splits growing tables into regions, and assigns/rebalances regions across servers.
+            </div>
+            <div class="def-card">
+              <span class="def-term">HDFS &amp; ZooKeeper:</span> HBase sits on HDFS for distributed file storage (flushing MemStores into
+              immutable StoreFiles that are periodically compacted) and Apache ZooKeeper (replicated in main
+              memory) for cluster naming, synchronization, coordination, and replication metadata.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 9 -->
+        <section class="study-section" id="sec-9">
+          <h2>9. Graph Databases &amp; Neo4j (24.6)</h2>
+          <p>
+            Graph databases store data natively as vertices (nodes) and edges (relationships), where both can
+            carry labels and key-value properties. Neo4j is a leading open-source graph database implemented
+            in Java.
+          </p>
+
+          <h3 id="sec-9-1">Neo4j Data Model &amp; ER/EER Comparison (24.6.1)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Nodes &amp; Labels:</span> Nodes represent entities and can have zero, one, or multiple labels (e.g.,
+              <code>PERSON: EMPLOYEE: MANAGER</code>, mirroring EER subclasses).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Relationships:</span> Always directed (start node &rarr; end node) with a relationship type (e.g., <code>WorksFor</code>,
+              <code>Workson</code>), though traversals can move in either direction. Both nodes and relationships hold
+              properties as <code>{ key: value }</code> maps (e.g., <code>{Hours: '32.5'}</code>).
+            </div>
+            <div class="def-card">
+              <span class="def-term">Paths &amp; Optional Schema:</span> Paths specify traversal patterns in queries. Schema is optional,
+              though Neo4j 2.0+ supports indexes on label properties (e.g., <code>Empid</code>, <code>Dno</code>, <code>Pno</code>) and uniqueness
+              constraints alongside internal system node IDs.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Three Differences from ER/EER:</span> (1) Relationships are directed in Neo4j; (2) nodes may have no
+              label; (3) Neo4j is an actual high-performance database engine rather than a conceptual design
+              diagram.
+            </div>
+          </div>
+
+          <h3 id="sec-9-2">Cypher Query Language (24.6.2)</h3>
+          <p>
+            Cypher is a high-level declarative language using ASCII pattern syntax where clauses chain together:
+          </p>
+          <div class="def-card" style="margin-bottom: 1rem;">
+            <span class="def-term">Core Clauses:</span> <code>MATCH</code> (find patterns), <code>WITH</code> (pipe intermediate results/aggregates), <code>WHERE</code> (filter),
+            <code>RETURN</code> (output properties or raw graph nodes/edges for visualization), <code>ORDER BY</code>, <code>LIMIT</code>, <code>CREATE</code>,
+            <code>SET</code> / <code>REMOVE</code> (modify properties/labels), and <code>DELETE</code>.
+          </div>
+
+          <!-- Interactive Cypher Clause Chaining Step-Through (Original Code Always Visible) -->
+          <div class="stepper" id="cyStepper">
+            <div class="stepper-header">
+              <div class="stepper-title">Step-Through: Cypher Clause Chaining</div>
+              <div class="stepper-controls">
+                <button class="step-btn" id="cyPrev" type="button">← Back</button>
+                <button class="step-pill active" data-cy-step="1" type="button">1</button>
+                <button class="step-pill" data-cy-step="2" type="button">2</button>
+                <button class="step-pill" data-cy-step="3" type="button">3</button>
+                <button class="step-pill" data-cy-step="4" type="button">4</button>
+                <button class="step-btn" id="cyNext" type="button">Next →</button>
+              </div>
+            </div>
+
+            <pre class="code-block" style="margin-top: 0;"><code><span class="code-line active-line" data-cy-line="1">MATCH (e: EMPLOYEE) - [w:Workson]-&gt;(p: PROJECT)</span><span class="code-line" data-cy-line="2">WITH e, COUNT(p) AS numOfprojs</span><span class="code-line" data-cy-line="3">WHERE numOfprojs &gt; 2</span><span class="code-line" data-cy-line="4">RETURN e. Ename, numOfprojs ORDER BY numOfprojs</span></code></pre>
+
+            <div class="step-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));">
+              <div class="step-card active" data-cy-card="1">
+                <span class="step-badge">Clause 1: MATCH</span>
+                <div>find patterns</div>
+              </div>
+              <div class="step-card" data-cy-card="2">
+                <span class="step-badge">Clause 2: WITH</span>
+                <div>pipe intermediate results/aggregates</div>
+              </div>
+              <div class="step-card" data-cy-card="3">
+                <span class="step-badge">Clause 3: WHERE</span>
+                <div>filter</div>
+              </div>
+              <div class="step-card" data-cy-card="4">
+                <span class="step-badge">Clause 4: RETURN / ORDER BY</span>
+                <div>output properties or raw graph nodes/edges for visualization</div>
+              </div>
+            </div>
+          </div>
+
+          <h3 id="sec-9-3">Interfaces &amp; Distributed Characteristics (24.6.3)</h3>
+          <div class="def-list">
+            <div class="def-card">
+              <span class="def-term">Editions &amp; ACID:</span> Both Community and Enterprise editions support Cypher,
+              native/REST/language APIs (Java, Python, PHP), and full ACID transactions. Enterprise adds
+              clustering, advanced caching, and locking.
+            </div>
+            <div class="def-card">
+              <span class="def-term">Full Master-Slave Replication:</span> Unlike sharded NoSQL stores, Neo4j clusters replicate all data
+              and indexes fully on every node (avoiding slow cross-network graph hops), paired with a main-memory
+              cache, logical logs for crash recovery, and a built-in graph visualization interface.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 10 -->
+        <section class="study-section" id="sec-10">
+          <h2>10. Master Comparison of NoSQL Categories</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category &amp; Example</th>
+                  <th>Data Model</th>
+                  <th>Query Interface</th>
+                  <th>Distribution &amp; Scaling</th>
+                  <th>Consistency / ACID</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Document</strong><br />MongoDB</td>
+                  <td>Collections of schema-less BSON/JSON documents</td>
+                  <td>CRUD methods (<code>find</code>, <code>insert</code>, <code>update</code>, <code>remove</code>)</td>
+                  <td>Sharding (range/hash chunks) + per-shard Replica Sets (odd voting count)</td>
+                  <td>Single-doc atomic; 2PC multi-doc; strong (primary) or eventual reads</td>
+                </tr>
+                <tr>
+                  <td><strong>Key-Value</strong><br />DynamoDB / Voldemort</td>
+                  <td>Unique key &rarr; opaque bytes or self-describing items</td>
+                  <td>Minimal API (<code>get</code>, <code>put</code>, <code>delete</code>)</td>
+                  <td>Hash / Hash+Range keys; Consistent Hashing ring with clockwise replicas</td>
+                  <td>AP-oriented; eventual consistency via vector clocks &amp; read repair</td>
+                </tr>
+                <tr>
+                  <td><strong>Wide-Column</strong><br />Apache HBase</td>
+                  <td>Sparse sorted map: (Table, Row, CF:CQ, TS) &rarr; Val</td>
+                  <td>Low-level CRUD (<code>create</code>, <code>put</code>, <code>get</code>, <code>scan</code>)</td>
+                  <td>Horizontal Regions + vertical Column Family Stores on HDFS + ZooKeeper</td>
+                  <td>Strong single-row consistency; timestamped cell versioning</td>
+                </tr>
+                <tr>
+                  <td><strong>Graph</strong><br />Neo4j</td>
+                  <td>Labeled nodes, directed typed relationships, properties</td>
+                  <td>Declarative Cypher + Native/REST APIS</td>
+                  <td>Full Master-Slave replication across cluster + RAM cache</td>
+                  <td>Full ACID support with logical logs for recovery</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout amber">
+            <span class="callout-label">Exam Quick-Check Textbook Errata Spotted During Review:</span> (1) MongoDB system ObjectId
+            is 12 bytes (<span class="math">4 + 3 + 2 + 3</span>), not 16 bytes. (2) Section 24.6.2 misspells Cypher as "Cyber" in three
+            places, adds an extra comma before <code>{...}</code> in Figure 24.4(a)/(b) and queries <code>e. Ename</code> even
+            though nodes were created with <code>Fname</code> / <code>Lname</code>.
+          </div>
+        </section>
+
+        <!-- L14 ADDENDUM BANNER -->
+        <div class="callout teal" style="margin-bottom: 1.75rem;">
+          <span class="callout-label">L14 Exam Revision Addendum (Slides 24-1 to 24-40 Only):</span> Continuing directly from Section 10, Sections 11-13 align this study guide strictly
+          with Lecture L14 scope-highlighting slide gaps, flagged slide errors, core memorization tables, and all slide commands and queries.
+        </div>
+
+        <!-- SECTION 11 -->
+        <section class="study-section addendum-section" id="sec-11">
+          <h2>11. L14 Slide-to-Guide Gaps &amp; Flagged Slide Errors</h2>
+          <ul class="clean-list">
+            <li>
+              <strong>Slide 6 (Missed in Sections 1-10):</strong> Lists 3 data-model &amp; query-language characteristics omitted from the main guide: (1) Schema not
+              required allows semi-structured, self-describing data (JSON/XML); users may specify a partial schema for storage efficiency, and data
+              constraints must be programmed; (2) Less powerful query languages-reads locate single objects in a single file by key, no powerful SQL
+              needed, join operation not needed; (3) Versioning-stores multiple timestamped versions of data items (Sections 7-8 only note this under
+              Voldemort/HBase).
+            </li>
+            <li>
+              <strong>Slide 8 (Missed in Sections 1-10):</strong> Lists Keyword-based search engines (store large data with fast search access) as an additional
+              NoSQL category alongside Hybrid NoSQL, Object databases, and XML databases.
+            </li>
+            <li>
+              <strong>Slide 39 (Missed in Sections 1-10):</strong> Shows 8 Cypher queries (<code>MATCH</code>/<code>RETURN</code>, property filters, <code>ORDER BY</code>, <code>LIMIT</code>, <code>WITH</code> + <code>COUNT</code>, raw
+              graph return, <code>SET</code>); Section 9 includes only Query 6.
+            </li>
+          </ul>
+
+          <div class="callout">
+            <span class="callout-label">Other Differences &amp; Out-of-Scope Notes:</span> Slide 4 states Master-Slave reads from the master use distributed concurrency control. Slide
+            23 says Voldemort is based on Amazon's DynamoDB (Section 7 says Amazon's Dynamo). Out of L14 slide scope in Sections 1-10 (skip for
+            exam): virtual nodes (vnodes), 3-stage consistent-hashing migration, ACID vs. CAP table, MongoDB odd-quorum math, GridFS, HBase
+            MemStore/HFiles, and Neo4j's 3 ER/EER differences.
+          </div>
+
+          <h3>Flagged Errors in L14 Slides (Know What's Right)</h3>
+          <div class="def-list">
+            <div class="def-card rose">
+              <span class="def-term">Slide 14:</span> States system-generated MongoDB <code>_id</code> is 16 bytes (<span class="math">4 + 3 + 2 + 3</span>). <strong>Right:</strong> <span class="math">4 + 3 + 2 + 3 = 12 bytes</span>.
+            </div>
+            <div class="def-card rose">
+              <span class="def-term">Slides 35-36:</span> Puts a comma before <code>{properties}</code> in Cypher <code>CREATE</code> (e.g., <code>(e1: EMPLOYEE, {Empid: '1'})</code>, <code>[:Workson, {Hours: '32.5'}]</code>). <strong>Right:</strong> No comma before <code>{...}</code>.
+            </div>
+            <div class="def-card rose">
+              <span class="def-term">Slide 38:</span> Caption writes "Cyber query." <strong>Right:</strong> Cypher query.
+            </div>
+            <div class="def-card rose">
+              <span class="def-term">Slide 39:</span> Queries 2-7 query <code>e. Ename</code>, but Slide 35 created <code>Fname</code>/<code>Lname</code>/<code>Minit</code> (no <code>Ename</code>); Query 3 filters <code>Pno: 2</code> (number), while
+              Slide 35 stored <code>Pno: '2'</code> (string). <strong>Right:</strong> Use <code>Fname</code>/<code>Lname</code> and string <code>'2'</code>.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 12 -->
+        <section class="study-section addendum-section" id="sec-12">
+          <h2>12. L14 Exam Quick-Memorization Summary</h2>
+          <ul class="clean-list">
+            <li>
+              <strong>NoSQL = "Not Only SQL" (Slides 2-3):</strong> Distributed storage for semi-structured data, high performance, availability, replication, and
+              horizontal scalability (adding nodes while operational; vertical = expanding existing nodes).
+            </li>
+            <li>
+              <strong>Replication &amp; Sharding (Slides 3-5):</strong> Master-Slave (writes to master, propagate via eventual consistency; reads from master with
+              distributed CC, or from slaves without latest-write guarantee) vs. Master-Master (reads/writes at any replica; concurrent writes need a
+              reconciliation method). Sharding (horizontal partitioning) + replication = load balancing + availability. Fast access: Hashing <span class="math"><var>h</var>(<var>K</var>)</span> or Range
+              Partitioning (<span class="math"><var>K</var><sub><var>i</var>,min</sub> &le; <var>K</var> &le; <var>K</var><sub><var>i</var>,max</sub></span>).
+            </li>
+            <li>
+              <strong>CAP Theorem (Slides 10-11):</strong> Consistency (all nodes see same replicated copy), Availability (R/W succeeds or reports inability), Partition
+              tolerance (operates despite network split). Cannot guarantee all 3 simultaneously; pick 2. NoSQL favors A + P with eventual consistency.
+            </li>
+          </ul>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category (Slides 7-9)</th>
+                  <th>Slide Examples</th>
+                  <th>Core Model &amp; Key Facts to Memorize</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Document-Based</strong></td>
+                  <td>MongoDB, CouchDB</td>
+                  <td>Collections of self-describing JSON/XML documents (no schema); accessed by <code>id</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Key-Value</strong></td>
+                  <td>DynamoDB, Voldemort, Redis, Oracle NoSQL</td>
+                  <td>Unique key &rarr; fast lookup of value (bytes/JSON/tuple); no query language; app interprets value. Redis caches in RAM + disk backup + master-slave.</td>
+                </tr>
+                <tr>
+                  <td><strong>Wide-Column</strong></td>
+                  <td>BigTable (Google/GFS), HBase (HDFS/S3)</td>
+                  <td>Table partitioned vertically into column families (each stored in own files); sparse, timestamped cells.</td>
+                </tr>
+                <tr>
+                  <td><strong>Graph-Based</strong></td>
+                  <td>Neo4j (Java), GraphBase</td>
+                  <td>Vertices (nodes) + directed edges (relationships); both carry labels &amp; <code>{key: value}</code> properties; path traversals.</td>
+                </tr>
+                <tr>
+                  <td><strong>Additional (Slide 8)</strong></td>
+                  <td>Cassandra (KV+Col), OrientDB</td>
+                  <td>Hybrid NoSQL, Object DBs, XML DBs, and Keyword-based search engines.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>System</th>
+                  <th>Data Model &amp; Storage</th>
+                  <th>Distribution, Replication &amp; Consistency</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>MongoDB</strong><br />(Slides 13-20)</td>
+                  <td>BSON docs in collections (optional capped size/max). 3 designs: (a) denormalized embedded array, (b) embedded ref IDs, (c) 1NF normalized (M:N needs 3rd <code>works_on</code> collection).</td>
+                  <td>2PC for multi-doc transactions. Replica set (master-slave): Primary, Secondary, Arbiter (elections only); default read = Primary (latest), optional any replica. Sharding: range or hash on indexed shard key in every doc; query router routes CRUD.</td>
+                </tr>
+                <tr>
+                  <td><strong>DynamoDB</strong><br />(Slide 22)</td>
+                  <td>AWS proprietary. Tables of self-describing items (attribute-value pairs; single or multi-valued).</td>
+                  <td>Primary key required in every item: single attribute (hash index) or Hash-and-Range (A, B) (hash on A, order by B within same A).</td>
+                </tr>
+                <tr>
+                  <td><strong>Voldemort</strong><br />(Slides 23-25)</td>
+                  <td>Open-source (Apache 2.0, LinkedIn). Basic ops: <code>get</code>, <code>put</code>, <code>delete</code>; formatted values.</td>
+                  <td>Consistent hashing ring (<span class="math">0</span> to <span class="math"><var>H</var><sub>max</sub></span>): nodes at multiple pseudorandom positions; item stored at next node clockwise; replicas on successive clockwise nodes; adding node D moves limited % of items. Concurrent writes + vector clocks + read repair.</td>
+                </tr>
+                <tr>
+                  <td><strong>HBase</strong><br />(Slides 27-32)</td>
+                  <td>Namespaces &rarr; Tables &rarr; Rows (lexicographically sorted row key). Column = <code>CF: CQ</code> (CF fixed at creation; CQ dynamic). Cell address: <code>(table, rowid, cf, cq, timestamp)</code>.</td>
+                  <td>Table split into Regions (row-key ranges) &rarr; Stores (1 per CF). Region Servers host regions; Master monitors/splits/assigns. Uses HDFS (files) + ZooKeeper (naming, distribution, replication, sync).</td>
+                </tr>
+                <tr>
+                  <td><strong>Neo4j</strong><br />(Slides 33-40)</td>
+                  <td>Nodes (0, 1, or many labels) + directed typed relationships + <code>{k: v}</code> properties. Optional schema for indexes/constraints.</td>
+                  <td>Enterprise adds caching, clustering, locking (vs. Community). Master-slave with full replication of data &amp; indexes on every node. Main-memory cache, logical logs (recovery), graph visualization UI.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 13 -->
+        <section class="study-section addendum-section" id="sec-13">
+          <h2>13. L14 Slide Commands &amp; Queries Explained</h2>
+
+          <h3>MongoDB Commands (Slides 13, 18)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Slide Command</th>
+                  <th>What It Does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>db.createCollection("project", {capped: true, size: 1310720, max: 500})</code></td>
+                  <td>Creates a capped collection with maximum storage bytes (<code>size</code>) and maximum document count (<code>max</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>db.project.insert({_id: "P1", ...})</code><br /><code>db.worker.insert([{...}, {...}])</code></td>
+                  <td>Inserts a single document or an array <code>[...]</code> of documents into the specified collection.</td>
+                </tr>
+                <tr>
+                  <td><code>db.&lt;col&gt;.find(&lt;condition&gt;)</code></td>
+                  <td>Reads and returns all documents in the collection matching the condition.</td>
+                </tr>
+                <tr>
+                  <td><code>db.&lt;col&gt;.update(&lt;cond&gt;, {$set: ... )</code></td>
+                  <td>Selects documents matching the condition and updates specified fields via the <code>$set</code> clause.</td>
+                </tr>
+                <tr>
+                  <td><code>db.&lt;col&gt;.remove(&lt;condition&gt;)</code></td>
+                  <td>Deletes documents matching the condition from the collection.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>HBase Shell Commands (Slides 30-31)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Slide Command</th>
+                  <th>What It Does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>create 'EMPLOYEE', 'Name', 'Address', 'Details'</code></td>
+                  <td>Creates table <code>EMPLOYEE</code> with 3 fixed column families (column qualifiers are added dynamically later).</td>
+                </tr>
+                <tr>
+                  <td><code>put 'EMPLOYEE', 'row1', 'Name: Fname', 'John'</code></td>
+                  <td>Inserts a cell value-or adds a new timestamped version for the given <code>rowid</code> and <code>CF:CQ</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>get &lt;tablename&gt;, &lt;rowid&gt;</code></td>
+                  <td>Retrieves all stored data associated with a single row by its unique row key.</td>
+                </tr>
+                <tr>
+                  <td><code>scan &lt;tablename&gt;</code></td>
+                  <td>Reads and returns all rows in the table (joins/complex queries are implemented in application code).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Neo4j Cypher Commands &amp; Queries (Slides 35-36, 38-39)</h3>
+          <div class="def-card teal" style="margin-bottom: 1.1rem;">
+            <span class="def-term">Creation &amp; Clause Chaining (Slides 35-36, 38):</span> <code>CREATE (e1: EMPLOYEE  Empid: '1', ...))</code> creates a labeled node with properties;
+            <code>CREATE (e1)-[:Workson {Hours: '32.5'}]-&gt;(p1)</code> creates a directed typed relationship with optional properties. Cypher clauses
+            chain output into the next clause's input: <code>MATCH</code> (find pattern), <code>WITH</code> (aggregates/variables), <code>WHERE</code> (filter), <code>RETURN</code> (output), <code>ORDER BY</code>,
+            <code>LIMIT</code>, <code>CREATE</code>, <code>DELETE</code>, <code>SET</code> (set properties/labels), and <code>REMOVE</code> (remove properties/labels).
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Q#</th>
+                  <th>Cypher Pattern (Slide 39)</th>
+                  <th>Brief Explanation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Q1</strong></td>
+                  <td><code>MATCH (d: DEPARTMENT {Dno:'5'})-[: LocatedIn]-&gt;(loc) RETURN d. Dname, loc. Lname</code></td>
+                  <td>Finds Dept 5 and returns its name along with all its location names (variables <code>d</code>, <code>loc</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>Q2</strong></td>
+                  <td><code>MATCH (e: EMPLOYEE  Empid: '2'})-[w:Workson]-&gt;(p) RETURN e. Ename, w. Hours, p. Pname</code></td>
+                  <td>Returns employee 2's projects and hours/week (uses 3 variables: <code>e</code>, <code>w</code>, <code>p</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>Q3</strong></td>
+                  <td><code>MATCH (e)-[w:Works0n]-&gt;(p: PROJECT {Pno:2}) RETURN p. Pname, e. Ename, w.Hours</code></td>
+                  <td>Returns all employees and hours/week working on project 2 (note slide type bug: <code>2</code> vs <code>'2'</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>Q4</strong></td>
+                  <td><code>MATCH (e)-[w:Workson]-&gt;(p) RETURN e. Ename, w. Hours, p. Pname ORDER BY e. Ename</code></td>
+                  <td>Lists all employee-project assignments sorted alphabetically by <code>e. Ename</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Q5</strong></td>
+                  <td><code>Same as Q4 + LIMIT 10</code></td>
+                  <td>Returns only the first 10 rows of the sorted employee-project assignments.</td>
+                </tr>
+                <tr>
+                  <td><strong>Q6</strong></td>
+                  <td><code>MATCH (e)-[w:Workson]-&gt;(p) WITH e, COUNT(p) AS numOfprojs WHERE numOfprojs &gt; 2 RETURN e. Ename, numOfprojs ORDER BY numOfprojs</code></td>
+                  <td>Pipes each employee's project count via <code>WITH</code>, filters to &gt; 2 projects, and sorts by count.</td>
+                </tr>
+                <tr>
+                  <td><strong>Q7</strong></td>
+                  <td><code>MATCH (e)-[w:Workson]-&gt;(p) RETURN e, w, p ORDER BY e. Ename LIMIT 10</code></td>
+                  <td>Returns raw graph nodes and edges (<code>e</code>, <code>w</code>, <code>p</code>) for graph visualization, top 10 by name.</td>
+                </tr>
+                <tr>
+                  <td><strong>Q8</strong></td>
+                  <td><code>MATCH (e: EMPLOYEE  Empid: '2'}) SET e. Job 'Engineer'</code></td>
+                  <td>Matches employee 2 and adds/updates the <code>Job</code> property to <code>'Engineer'</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      /* 1. Theme Toggle */
+      const root = document.documentElement;
+      const savedTheme = localStorage.getItem('ch24-study-theme');
+      if (savedTheme === 'dark') {
+        root.setAttribute('data-theme', 'dark');
+      }
+
+      function toggleTheme() {
+        const isDark = root.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          root.removeAttribute('data-theme');
+          localStorage.setItem('ch24-study-theme', 'light');
+        } else {
+          root.setAttribute('data-theme', 'dark');
+          localStorage.setItem('ch24-study-theme', 'dark');
+        }
+      }
+
+      document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+      document.getElementById('themeToggleMobile').addEventListener('click', toggleTheme);
+
+      /* 2. Mobile Sidebar Drawer */
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const menuToggle = document.getElementById('menuToggle');
+
+      function closeSidebar() {
+        sidebar.classList.remove('open');
+        backdrop.classList.remove('open');
+        menuToggle.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleSidebar() {
+        const open = sidebar.classList.toggle('open');
+        backdrop.classList.toggle('open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+      }
+
+      menuToggle.addEventListener('click', toggleSidebar);
+      backdrop.addEventListener('click', closeSidebar);
+
+      const navLinks = Array.from(document.querySelectorAll('#sidebarNav .nav-link'));
+      navLinks.forEach((link) => {
+        link.addEventListener('click', () => {
+          if (window.innerWidth <= 960) closeSidebar();
+        });
+      });
+
+      /* 3. Sidebar Section Filter */
+      const navFilter = document.getElementById('navFilter');
+      navFilter.addEventListener('input', () => {
+        const q = navFilter.value.trim().toLowerCase();
+        navLinks.forEach((link) => {
+          const match = link.textContent.toLowerCase().includes(q);
+          link.style.display = match ? 'block' : 'none';
+        });
+      });
+
+      /* 4. Reading Progress Bar & Scroll Spy */
+      const progressBar = document.getElementById('progressBar');
+      const targets = navLinks
+        .map((link) => {
+          const id = link.getAttribute('href').slice(1);
+          const el = document.getElementById(id);
+          return el ? { link, el } : null;
+        })
+        .filter(Boolean);
+
+      function updateScrollUI() {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        progressBar.style.width = pct + '%';
+
+        let current = targets[0];
+        const offset = 120;
+        for (const item of targets) {
+          if (item.el.getBoundingClientRect().top <= offset) {
+            current = item;
+          }
+        }
+        navLinks.forEach((l) => l.classList.remove('active'));
+        if (current) {
+          current.link.classList.add('active');
+        }
+      }
+
+      window.addEventListener('scroll', updateScrollUI, { passive: true });
+      updateScrollUI();
+
+      /* 5. Consistent Hashing 3-Stage Step-Through */
+      let chStep = 1;
+      const chMax = 3;
+      const chPrev = document.getElementById('chPrev');
+      const chNext = document.getElementById('chNext');
+      const chPills = Array.from(document.querySelectorAll('[data-ch-step]'));
+      const chCards = Array.from(document.querySelectorAll('[data-ch-card]'));
+      const chSvgs = Array.from(document.querySelectorAll('[data-ch-svg]'));
+
+      function renderChStep(step) {
+        chStep = Math.max(1, Math.min(chMax, step));
+        chPrev.disabled = chStep === 1;
+        chNext.disabled = chStep === chMax;
+        chPills.forEach((p) => p.classList.toggle('active', Number(p.dataset.chStep) === chStep));
+        chCards.forEach((c) => c.classList.toggle('active', Number(c.dataset.chCard) === chStep));
+        chSvgs.forEach((g) => g.classList.toggle('active', Number(g.dataset.chSvg) === chStep));
+      }
+
+      chPrev.addEventListener('click', () => renderChStep(chStep - 1));
+      chNext.addEventListener('click', () => renderChStep(chStep + 1));
+      chPills.forEach((p) => p.addEventListener('click', () => renderChStep(Number(p.dataset.chStep))));
+      renderChStep(1);
+
+      /* 6. Cypher Clause Chaining 4-Step Walkthrough */
+      let cyStep = 1;
+      const cyMax = 4;
+      const cyPrev = document.getElementById('cyPrev');
+      const cyNext = document.getElementById('cyNext');
+      const cyPills = Array.from(document.querySelectorAll('[data-cy-step]'));
+      const cyCards = Array.from(document.querySelectorAll('[data-cy-card]'));
+      const cyLines = Array.from(document.querySelectorAll('[data-cy-line]'));
+
+      function renderCyStep(step) {
+        cyStep = Math.max(1, Math.min(cyMax, step));
+        cyPrev.disabled = cyStep === 1;
+        cyNext.disabled = cyStep === cyMax;
+        cyPills.forEach((p) => p.classList.toggle('active', Number(p.dataset.cyStep) === cyStep));
+        cyCards.forEach((c) => c.classList.toggle('active', Number(c.dataset.cyCard) === cyStep));
+        cyLines.forEach((l) => l.classList.toggle('active-line', Number(l.dataset.cyLine) === cyStep));
+      }
+
+      cyPrev.addEventListener('click', () => renderCyStep(cyStep - 1));
+      cyNext.addEventListener('click', () => renderCyStep(cyStep + 1));
+      cyPills.forEach((p) => p.addEventListener('click', () => renderCyStep(Number(p.dataset.cyStep))));
+      renderCyStep(1);
+    })();
+  </script>
+</body>
+</html>

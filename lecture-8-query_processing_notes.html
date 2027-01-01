@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strategies for Query Processing — Interactive Study Notes</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --surface-2: #f0f3f8;
+    --text: #1b2230;
+    --muted: #526075;
+    --border: #d8e0ec;
+    --accent: #1d5fd6;
+    --accent-soft: #e8f0fe;
+    --accent-2: #0d8a6a;
+    --accent-2-soft: #e6f6f1;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --warn-border: #f59e0b;
+    --danger: #b91c1c;
+    --danger-soft: #fee2e2;
+    --code-bg: #18202c;
+    --code-text: #e6edf7;
+    --shadow: 0 2px 10px rgba(20, 34, 60, 0.06);
+    --sidebar-w: 270px;
+  }
+  [data-theme="dark"] {
+    --bg: #0f141d;
+    --surface: #171e2b;
+    --surface-2: #1f293b;
+    --text: #e6edf7;
+    --muted: #9aa9bf;
+    --border: #2c384e;
+    --accent: #60a5fa;
+    --accent-soft: #1a2d4c;
+    --accent-2: #34d399;
+    --accent-2-soft: #12332a;
+    --warn: #fbbf24;
+    --warn-soft: #312511;
+    --warn-border: #d97706;
+    --danger: #f87171;
+    --danger-soft: #38181b;
+    --code-bg: #0b1018;
+    --code-text: #e6edf7;
+    --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 15.5px;
+  }
+
+  /* Progress bar */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0; height: 3px; width: 0;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    z-index: 1000;
+    transition: width 0.1s linear;
+  }
+
+  /* Layout */
+  .layout { display: flex; min-height: 100vh; }
+
+  aside.sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px 28px;
+    overflow-y: auto;
+    z-index: 900;
+    transition: transform 0.25s ease;
+  }
+  .sidebar-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-title {
+    font-weight: 800; font-size: 14px; letter-spacing: 0.02em;
+    color: var(--accent); text-transform: uppercase;
+  }
+  .theme-btn, .menu-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .theme-btn:hover, .menu-btn:hover { border-color: var(--accent); }
+  .menu-btn {
+    display: none;
+    position: fixed; top: 12px; left: 12px; z-index: 950;
+    box-shadow: var(--shadow);
+  }
+
+  nav.toc a {
+    display: block;
+    padding: 7px 10px;
+    margin: 2px 0;
+    border-radius: 7px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+  }
+  nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+  nav.toc a.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  nav.toc .toc-num {
+    display: inline-block; width: 22px; opacity: 0.7; font-size: 12px;
+  }
+
+  main.content {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    max-width: 980px;
+    padding: 36px 40px 90px;
+  }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 30px;
+    margin-bottom: 32px;
+    box-shadow: var(--shadow);
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 29px; line-height: 1.2; }
+  .hero p { margin: 0; color: var(--muted); font-size: 15px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .pill {
+    font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .pill.green { background: var(--accent-2-soft); color: var(--accent-2); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+  /* Sections */
+  section.chapter-sec {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 30px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+  section.chapter-sec h2 {
+    margin: 0 0 14px;
+    font-size: 22px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent-soft);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .sec-badge {
+    font-size: 12px; font-weight: 700;
+    background: var(--accent); color: #fff;
+    padding: 2px 9px; border-radius: 6px;
+    flex-shrink: 0;
+  }
+  section.chapter-sec h3 {
+    margin: 22px 0 8px;
+    font-size: 17px;
+    color: var(--accent);
+  }
+  section.chapter-sec h4 {
+    margin: 16px 0 6px;
+    font-size: 15px;
+    color: var(--text);
+  }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 14px; padding-left: 22px; }
+  li { margin-bottom: 5px; }
+
+  .bridge {
+    background: var(--surface-2);
+    border-left: 4px solid var(--accent);
+    padding: 11px 15px;
+    border-radius: 0 8px 8px 0;
+    margin: 0 0 16px;
+    font-size: 14.8px;
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 14px 0 16px;
+    border: 1px solid var(--border);
+    font-size: 14.5px;
+  }
+  .callout-title {
+    font-weight: 800; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .callout.flag {
+    background: var(--warn-soft);
+    border-color: var(--warn-border);
+  }
+  .callout.flag .callout-title { color: var(--warn); }
+  .callout.example {
+    background: var(--accent-2-soft);
+    border-color: var(--accent-2);
+  }
+  .callout.example .callout-title { color: var(--accent-2); }
+  .callout.algo {
+    background: var(--surface-2);
+    border-color: var(--accent);
+  }
+  .callout.algo .callout-title { color: var(--accent); }
+
+  /* Code / SQL / Math */
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 13px 16px;
+    border-radius: 9px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 10px 0 14px;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--surface-2);
+    padding: 1.5px 5px;
+    border-radius: 4px;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .formula {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-weight: 600;
+    margin: 3px 0;
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 12px 0 16px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 11px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+  tr:nth-child(even) td { background: rgba(128,140,160,0.035); }
+  table.clickable-table td.num-cell {
+    cursor: pointer; text-align: center; font-weight: 600;
+    transition: background 0.15s;
+  }
+  table.clickable-table td.num-cell:hover,
+  table.clickable-table td.num-cell.selected {
+    background: var(--accent); color: #fff;
+  }
+
+  /* Side-by-side grids */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 14px 0 16px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 14px 0 16px;
+  }
+  .card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card h4 { margin: 0 0 8px; color: var(--accent); }
+
+  /* Interactive Widgets */
+  .widget {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
+    padding: 16px 18px;
+    margin: 16px 0 20px;
+  }
+  .widget-head {
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .widget-title { font-weight: 800; font-size: 14.5px; color: var(--text); }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn.primary:hover:not(:disabled) { opacity: 0.9; color: #fff; }
+  button.btn.active-tab { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .stage-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 14px;
+  }
+  .status-strip {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    font-size: 13px; font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--muted);
+  }
+  .status-strip span strong { color: var(--accent); }
+
+  /* Sort run pills */
+  .runs-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .run-card {
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    min-width: 72px;
+  }
+  .run-card.highlight { border-color: var(--accent); background: var(--accent-soft); }
+  .run-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .page-chip {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    margin: 2px;
+    font-family: ui-monospace, monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .buf-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px; margin: 10px 0;
+  }
+  .buf-box {
+    background: var(--warn-soft);
+    border: 1.5px solid var(--warn-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .buf-box.out { background: var(--accent-2-soft); border-color: var(--accent-2); }
+  .buf-box.dim { opacity: 0.45; }
+
+  /* Trace tables for Sort-Merge */
+  .trace-cols { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; }
+  .tuple-item {
+    display: flex; justify-content: space-between;
+    padding: 5px 9px; margin: 4px 0;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+  }
+  .tuple-item.ptr {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+  .tuple-item.done { opacity: 0.5; }
+  .tuple-item.emitted {
+    border-color: var(--accent-2);
+    background: var(--accent-2-soft);
+  }
+
+  /* SVG styling */
+  svg.diagram { width: 100%; height: auto; display: block; margin: 6px auto; }
+  svg.diagram text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+  /* Inputs */
+  .input-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .input-row label { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .input-row input {
+    width: 110px; padding: 5px 8px;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    font-size: 14px; font-weight: 600;
+  }
+
+  /* Quiz */
+  .q-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 18px;
+    margin-bottom: 14px;
+    background: var(--surface-2);
+  }
+  .q-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .q-num { font-weight: 800; color: var(--accent); margin-right: 6px; }
+  .q-ans {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+    background: var(--surface);
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14.5px;
+  }
+  .q-ans.show { display: block; }
+
+  /* Pipeline nodes */
+  .pipe-node { cursor: pointer; transition: opacity 0.15s; }
+  .pipe-node:hover { opacity: 0.85; }
+
+  @media (max-width: 920px) {
+    aside.sidebar { transform: translateX(-100%); }
+    aside.sidebar.open { transform: translateX(0); box-shadow: 0 0 30px rgba(0,0,0,0.35); }
+    .menu-btn { display: inline-block; }
+    main.content { margin-left: 0; padding: 58px 18px 70px; }
+    .grid-2, .grid-3, .trace-cols, .buf-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="progress-bar"></div>
+<button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰ Menu</button>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Query Processing</span>
+      <button class="theme-btn" id="themeToggle">Dark</button>
+    </div>
+    <nav class="toc" id="toc">
+      <a href="#sec-1"><span class="toc-num">01</span>SQL to Execution Plan</a>
+      <a href="#sec-2"><span class="toc-num">02</span>Semi-Join &amp; Anti-Join</a>
+      <a href="#sec-3"><span class="toc-num">03</span>External Sorting &amp; B+ Trees</a>
+      <a href="#sec-4"><span class="toc-num">04</span>SELECT Algorithms</a>
+      <a href="#sec-5"><span class="toc-num">05</span>JOIN Algorithms</a>
+      <a href="#sec-6"><span class="toc-num">06</span>PROJECT &amp; Set Operations</a>
+      <a href="#sec-7"><span class="toc-num">07</span>Aggregates &amp; Other Joins</a>
+      <a href="#sec-8"><span class="toc-num">08</span>Pipelining &amp; Iterators</a>
+      <a href="#sec-9"><span class="toc-num">09</span>Parallel Query Processing</a>
+      <a href="#sec-cheat"><span class="toc-num">★</span>Exam Cheat Sheet</a>
+      <a href="#sec-quiz"><span class="toc-num">?</span>10 Exam Questions</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <header class="hero">
+      <h1>Strategies for Query Processing</h1>
+      <p>Complete interactive study guide built strictly to the scope and order of <strong>Lecture 08 (Query Processing)</strong>, with explanations grounded in Chapter 18.</p>
+      <div class="pill-row">
+        <span class="pill">63 Slides Covered</span>
+        <span class="pill green">Interactive Step-Through Tracers</span>
+        <span class="pill warn">Slide Typos &amp; Bugs Flagged</span>
+      </div>
+    </header>
+
+    <!-- ==================== SECTION 1 ==================== -->
+    <section class="chapter-sec" id="sec-1">
+      <h2><span class="sec-badge">01</span>From High-Level SQL to an Execution Plan</h2>
+      <p>SQL is a high-level, declarative query language: it tells a relational DBMS (RDBMS) <em>what</em> data you want, not <em>how</em> to read files, traverse indexes, or combine tuples on disk. Before the database can return a single row, it must turn that text string into a concrete, efficient sequence of internal operations.</p>
+
+      <div class="callout algo">
+        <div class="callout-title">Steps When Processing a High-Level Query</div>
+        <ol>
+          <li><strong>Scanning, parsing, and validating:</strong> The <strong>scanner</strong> identifies query tokens (SQL keywords, attribute names, relation names). The <strong>parser</strong> checks the query syntax against the language grammar rules. <strong>Validation</strong> verifies that all attribute and relation names are valid and semantically meaningful in the database schema.</li>
+          <li><strong>Internal (immediate) representation:</strong> The validated query is translated into an internal data structure—usually a <strong>query tree</strong>, or alternatively a <strong>query graph</strong> (a directed acyclic graph, DAG).</li>
+          <li><strong>Query optimization:</strong> Because many execution strategies can answer the same query, the <strong>query optimizer</strong> devises an <strong>execution strategy</strong> (or <strong>query plan</strong>). The term <em>optimization</em> is slightly misleading: finding the absolute best plan is usually too time-consuming and requires exact statistics not always present in the catalog, so <strong>planning a good execution strategy</strong> is a more accurate description.</li>
+          <li><strong>Code generation:</strong> The <strong>query code generator</strong> turns the execution plan into executable code. That code can be run in <strong>interpreted mode</strong> (executed directly) or <strong>compiled mode</strong> (stored and executed later whenever needed).</li>
+          <li><strong>Runtime execution:</strong> The <strong>runtime database processor</strong> executes the code to produce the <strong>result of the query</strong> (or raises an error message if a runtime error occurs).</li>
+        </ol>
+      </div>
+
+      <!-- Interactive Pipeline SVG -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Diagram: High-Level Query Processing Pipeline</span>
+          <span style="font-size:12.5px; color:var(--muted);">Click any stage to inspect its input &amp; output</span>
+        </div>
+        <div class="stage-box">
+          <svg class="diagram" viewBox="0 0 760 220" role="img" aria-label="Query processing pipeline">
+            <defs>
+              <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d5fd6"/>
+              </marker>
+            </defs>
+            <!-- Top row: Stages -->
+            <g class="pipe-node" onclick="selectPipe(0)">
+              <rect x="10" y="34" width="122" height="54" rx="8" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="2"/>
+              <text x="71" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2230">High-Level</text>
+              <text x="71" y="73" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2230">Query (SQL)</text>
+            </g>
+            <line x1="132" y1="61" x2="156" y2="61" stroke="#1d5fd6" stroke-width="2" marker-end="url(#arr1)"/>
+            <g class="pipe-node" onclick="selectPipe(1)">
+              <rect x="160" y="28" width="142" height="66" rx="8" fill="#ffffff" stroke="#1d5fd6" stroke-width="2"/>
+              <text x="231" y="50" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Scanning, Parsing,</text>
+              <text x="231" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">and Validating</text>
+              <text x="231" y="83" text-anchor="middle" font-size="10" fill="#526075">→ Immediate form</text>
+            </g>
+            <line x1="302" y1="61" x2="326" y2="61" stroke="#1d5fd6" stroke-width="2" marker-end="url(#arr1)"/>
+            <g class="pipe-node" onclick="selectPipe(2)">
+              <rect x="330" y="28" width="126" height="66" rx="8" fill="#ffffff" stroke="#1d5fd6" stroke-width="2"/>
+              <text x="393" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2230">Query Optimizer</text>
+              <text x="393" y="76" text-anchor="middle" font-size="10" fill="#526075">→ Execution plan</text>
+            </g>
+            <line x1="456" y1="61" x2="480" y2="61" stroke="#1d5fd6" stroke-width="2" marker-end="url(#arr1)"/>
+            <g class="pipe-node" onclick="selectPipe(3)">
+              <rect x="484" y="28" width="128" height="66" rx="8" fill="#ffffff" stroke="#1d5fd6" stroke-width="2"/>
+              <text x="548" y="50" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Query Code</text>
+              <text x="548" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Generator</text>
+              <text x="548" y="83" text-anchor="middle" font-size="10" fill="#526075">→ Query code</text>
+            </g>
+            <line x1="612" y1="61" x2="636" y2="61" stroke="#1d5fd6" stroke-width="2" marker-end="url(#arr1)"/>
+            <g class="pipe-node" onclick="selectPipe(4)">
+              <rect x="640" y="28" width="110" height="66" rx="8" fill="#e6f6f1" stroke="#0d8a6a" stroke-width="2"/>
+              <text x="695" y="50" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Runtime DB</text>
+              <text x="695" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Processor</text>
+              <text x="695" y="83" text-anchor="middle" font-size="10" fill="#0d8a6a">→ Query Result</text>
+            </g>
+
+            <!-- Execution mode box -->
+            <line x1="548" y1="94" x2="548" y2="132" stroke="#526075" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <rect x="380" y="132" width="350" height="72" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="396" y="153" font-size="12" font-weight="700" fill="#b45309">Code execution modes:</text>
+            <text x="396" y="172" font-size="11.5" fill="#1b2230">• Interpreted mode: executed directly</text>
+            <text x="396" y="191" font-size="11.5" fill="#1b2230">• Compiled mode: stored &amp; executed later whenever needed</text>
+
+            <!-- Legend -->
+            <rect x="16" y="132" width="340" height="72" rx="8" fill="#f0f3f8" stroke="#d8e0ec" stroke-width="1.5"/>
+            <text x="30" y="155" font-size="12" font-weight="700" fill="#1d5fd6" id="pipeLabel">Stage selected: Scanning, Parsing, and Validating</text>
+            <text x="30" y="175" font-size="11.5" fill="#1b2230" id="pipeDesc1">Tokenizes SQL, checks grammar, validates schema names.</text>
+            <text x="30" y="192" font-size="11.5" fill="#526075" id="pipeDesc2">Produces the immediate form (query tree or query graph).</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Minor Wording Note (Slide 18-4 &amp; Figure 18.1)</div>
+        Both Slide 18-4 and textbook Figure 18.1 label the output of scanning/parsing/validating as <strong>"Immediate form of query"</strong>, whereas the textbook prose calls it an <strong>internal representation</strong> (query tree / query graph)—often informally called an "intermediate form." Know the slide label <em>Immediate form of query</em> for exams.
+      </div>
+
+      <h3>Translating SQL into Query Blocks and Extended Relational Algebra</h3>
+      <p>Because SQL is the language used in most RDBMSs, the system first decomposes an SQL query into <strong>query blocks</strong>—the basic units that can be translated into algebraic operators and optimized individually. Each query block contains a single <code>SELECT-FROM-WHERE</code> expression, and may also include <code>GROUP BY</code> and <code>HAVING</code> clauses. Nested subqueries are separated into their own query blocks. Because SQL uses aggregate functions (<code>MAX</code>, <code>MIN</code>, <code>SUM</code>, <code>COUNT</code>), translation targets <em>extended</em> relational algebra.</p>
+
+      <div class="callout example">
+        <div class="callout-title">Worked Example: Decomposing a Nested SQL Query (Slides 18-6 &amp; 18-7)</div>
+        <p><strong>Original SQL Query</strong> (employees earning more than the highest salary in department 5):</p>
+<pre><code>SELECT Lname, Fname
+FROM EMPLOYEE
+WHERE Salary &gt; (SELECT MAX(Salary)
+                FROM EMPLOYEE
+                WHERE Dno = 5);</code></pre>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Inner Block</h4>
+<pre><code>(SELECT MAX(Salary)
+ FROM EMPLOYEE
+ WHERE Dno = 5)</code></pre>
+            <p><strong>Extended Relational Algebra:</strong></p>
+            <div class="formula">ℱ<sub>MAX Salary</sub>(σ<sub>Dno=5</sub>(EMPLOYEE))</div>
+            <p style="margin-top:8px; font-size:13.5px; color:var(--muted);">Because it does not depend on any outer row, it is evaluated once to produce a constant value <code>c</code>.</p>
+          </div>
+          <div class="card">
+            <h4>Outer Block</h4>
+<pre><code>SELECT Lname, Fname
+FROM EMPLOYEE
+WHERE Salary &gt; c</code></pre>
+            <p><strong>Extended Relational Algebra:</strong></p>
+            <div class="formula">π<sub>Lname, Fname</sub>(σ<sub>Salary&gt;c</sub>(EMPLOYEE))</div>
+            <p style="margin-top:8px; font-size:13.5px; color:var(--muted);">The query optimizer chooses an execution plan for each query block.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Notation Flag (Slide 18-7)</div>
+        In Slide 18-7, the aggregate operator symbol looks like a stylized script <code>ℱ</code> (rendered slightly garbled as <code>𝔖</code> in some PDF fonts, and OCR'd as <code>I</code> in the textbook). In Elmasri's extended relational algebra, it is the script aggregate operator <strong>ℱ</strong> (<code>ℱ<sub>MAX Salary</sub>(...)</code>).
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2 ==================== -->
+    <section class="chapter-sec" id="sec-2">
+      <h2><span class="sec-badge">02</span>Unnesting Subqueries: Semi-Join and Anti-Join</h2>
+      <div class="bridge">
+        <strong>Why we need new operators:</strong> Splitting a nested query into blocks worked cleanly above because the inner block returned a single scalar constant <code>c</code>. When a subquery uses set-membership tests like <code>IN</code>, <code>EXISTS</code>, <code>ANY</code>, <code>NOT IN</code>, <code>NOT EXISTS</code>, or <code>ALL</code>, evaluating the inner block repeatedly is expensive—yet replacing it with a regular inner join can return wrong duplicate counts (for <code>IN</code>) or completely wrong rows (for <code>NOT IN</code>). Removing the nested query—called <strong>unnesting</strong>—therefore uses two specialized join operators: <strong>semi-join</strong> and <strong>anti-join</strong>.
+      </div>
+
+      <p>Both examples below use the schema: <code>EMPLOYEE(Ssn, Bdate, Address, Sex, Salary, Dno)</code> and <code>DEPARTMENT(Dnumber, Dname, Dmgrssn, Zipcode)</code>.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Semi-Join (<code>T1.X S= T2.Y</code>)</h4>
+          <p><strong>Used for unnesting:</strong> <code>EXISTS</code>, <code>IN</code>, and <code>ANY</code> subqueries.</p>
+          <p><strong>Tables:</strong> <code>T1</code> is the left table; <code>T2</code> is the right table.</p>
+          <p><strong>Semantics:</strong> A row of <code>T1</code> is returned <strong>as soon as</strong> <code>T1.X</code> finds a match with <em>any</em> value of <code>T2.Y</code>, without searching for further matches. (Unlike an inner join, which finds <em>all</em> possible matches and would duplicate a department once per high-earning employee.)</p>
+        </div>
+        <div class="card">
+          <h4>Anti-Join (<code>T1.x A= T2.y</code>)</h4>
+          <p><strong>Used for unnesting:</strong> <code>NOT EXISTS</code>, <code>NOT IN</code>, and <code>ALL</code> subqueries.</p>
+          <p><strong>Tables:</strong> <code>T1</code> is the left table; <code>T2</code> is the right table.</p>
+          <p><strong>Semantics:</strong> A row of <code>T1</code> is <strong>rejected as soon as</strong> <code>T1.x</code> finds a match with <em>any</em> value of <code>T2.y</code>. A row of <code>T1</code> is returned <strong>only if</strong> <code>T1.x</code> does not match any value of <code>T2.y</code>.</p>
+        </div>
+      </div>
+
+      <div class="callout example">
+        <div class="callout-title">Worked Example: Semi-Join — Q(SJ) (Slide 18-9)</div>
+        <p><strong>Goal:</strong> Count the number of departments that have employees earning more than $200,000 annually.</p>
+<pre><code>-- Nested SQL: Q(SJ)
+SELECT COUNT(*)
+FROM DEPARTMENT D
+WHERE D.Dnumber IN (SELECT E.Dno
+                    FROM EMPLOYEE E
+                    WHERE E.Salary &gt; 200000);
+
+-- Unnested with Semi-Join (S=):
+SELECT COUNT(*)
+FROM EMPLOYEE E, DEPARTMENT D
+WHERE D.Dnumber S= E.Dno AND E.Salary &gt; 200000;</code></pre>
+        <p><strong>Why it works:</strong> Each <code>DEPARTMENT</code> row is matched against high-salary <code>EMPLOYEE</code> rows via <code>D.Dnumber S= E.Dno</code>. As soon as one qualifying employee is found in that department, the department is emitted once and counted—never double-counted if two employees in the same department earn over $200,000.</p>
+      </div>
+
+      <div class="callout example">
+        <div class="callout-title">Worked Example: Anti-Join — Q(AJ) (Slide 18-11)</div>
+        <p><strong>Goal:</strong> Count the number of employees who do <em>not</em> work in departments located in zip code 30332.</p>
+<pre><code>-- Nested SQL: Q(AJ)
+SELECT COUNT(*)
+FROM EMPLOYEE
+WHERE EMPLOYEE.Dno NOT IN (SELECT DEPARTMENT.Dnumber
+                           FROM DEPARTMENT
+                           WHERE Zipcode = 30332);
+
+-- Unnested with Anti-Join (A=) [corrected]:
+SELECT COUNT(*)
+FROM EMPLOYEE, DEPARTMENT
+WHERE EMPLOYEE.Dno A= DEPARTMENT.Dnumber AND Zipcode = 30332;</code></pre>
+        <p><strong>Why it works:</strong> Each <code>EMPLOYEE</code> row is checked against <code>DEPARTMENT</code> rows in zip code 30332. If a match is found, the employee is immediately rejected; only employees with no match survive to be counted.</p>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Two Errors Flagged on Slide 18-11</div>
+        <ol>
+          <li><strong>Missing attribute name:</strong> Both Slide 18-11 and the textbook (p. 660) write <code>WHERE EMPLOYEE.Dno A= DEPARTMENT AND Zipcode = 30332</code>, omitting <code>.Dnumber</code>. Because anti-join syntax compares attributes (<code>T1.x A= T2.y</code>), the correct condition is <code>EMPLOYEE.Dno A= DEPARTMENT.Dnumber</code>.</li>
+          <li><strong>Copy-paste error at bottom of Slide 18-11:</strong> The final bullet on Slide 18-11 repeats the semi-join explanation from Slide 18-9 (<code>S= find the department whose Dnumber attribute matches...</code>). It does not belong on the Anti-Join slide; <code>A=</code> finds employees whose <code>Dno</code> matches <em>no</em> <code>Dnumber</code> of a department in zip code 30332.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3 ==================== -->
+    <section class="chapter-sec" id="sec-3">
+      <h2><span class="sec-badge">03</span>Algorithms for External Sorting &amp; B+ Trees</h2>
+      <div class="bridge">
+        <strong>From algebraic plans to physical algorithms:</strong> Once a query has been translated and unnested into algebraic operators, the DBMS must execute those operators on actual disk files. Sorting is one of the primary algorithms in query processing because it powers four major needs: <code>ORDER BY</code> (results must be sorted), <code>JOIN</code> (sort-merge join), set operations (<code>UNION</code> and <code>INTERSECTION</code>), and duplicate elimination for <code>PROJECT DISTINCT</code>. Sorting can be avoided if an appropriate index already exists on the desired attribute; otherwise, because database files routinely exceed RAM (e.g., sorting <strong>1 GB of data with 1 MB of RAM</strong>), we need <strong>external sorting</strong>.
+      </div>
+
+      <p><strong>External sorting</strong> refers to sorting algorithms designed for large disk files that do not fit entirely in main memory. The standard approach uses a <strong>sort-merge</strong> divide-and-conquer strategy: sort small subfiles—called <strong>runs</strong>—that fit in main memory, and then repeatedly merge the sorted runs into larger runs until a single sorted file remains. All sorting and merging happens in buffer pages inside the <strong>DBMS cache</strong> (an area of main memory controlled by the DBMS, divided into buffers each the size of one disk page/block).</p>
+
+      <h3>1. Two-Way External Merge Sort (Requires 3 Buffers)</h3>
+      <div class="callout algo">
+        <div class="callout-title">Algorithm: Basic 2-Way External Merge Sort (Assumes N pages, 3 buffer pages)</div>
+        <ol>
+          <li><strong>Pass 0 (Initial Sorting Pass):</strong> Read 1 page at a time into main memory, sort its records internally, and write it back to disk as a 1-page sorted run. (Only <strong>1 buffer page</strong> is used in this pass.)</li>
+          <li><strong>Pass 1, 2, ... (Merging Passes):</strong> Use all <strong>3 buffer pages</strong>—<code>INPUT 1</code> and <code>INPUT 2</code> each hold one page from two runs being merged, and <code>OUTPUT</code> collects the merged sorted records. Whenever an input buffer empties, read the next page of that run; whenever <code>OUTPUT</code> fills, write it to disk. Each merge pass doubles the run length and halves the number of runs until 1 sorted run remains.</li>
+        </ol>
+        <p style="margin-bottom:0;"><strong>Cost analysis:</strong> Every pass reads all <em>N</em> pages and writes all <em>N</em> pages (<strong>2N I/Os per pass</strong>). Starting from <em>N</em> 1-page runs and halving each merge pass takes <span class="formula">⌈log<sub>2</sub> N⌉</span> merge passes plus 1 initial pass:</p>
+        <div class="formula">Passes = ⌈log<sub>2</sub> N⌉ + 1 &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; Total Cost = 2N (⌈log<sub>2</sub> N⌉ + 1)</div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Pass-Numbering Discrepancy &amp; Buffer Nuance (Slides 12–14 vs. Textbook)</div>
+        <ul>
+          <li><strong>Pass 0 vs. Pass 1 numbering:</strong> Slide 12 labels the initial sorting pass <em>"Pass 1"</em> and merging as <em>"Pass 2, 3, ..."</em>, while Slide 13 (and Slides 14–15) labels the initial sorting pass <strong>Pass 0</strong> and merging as <strong>Pass 1, 2, 3, ...</strong>. Slide 14 also has a typo saying "Pass 0... Pass 2, .., etc." (omitting "Pass 1"). Use <strong>0-indexed</strong> naming (Pass 0 = initial sort, Pass 1+ = merge passes) so the pass numbers match the formulas <code>1 + ⌈log...⌉</code>.</li>
+          <li><strong>Textbook vs. Slide 2-Way Pass 0:</strong> Slide 12–13's basic 2-way sort uses only <strong>1 buffer</strong> in Pass 0, creating <em>N</em> runs of 1 page. In the General External Merge Sort (Slide 14–15) and the textbook (Sec. 18.2), Pass 0 uses all <strong>B buffers</strong> (so with <em>B</em> = 3, Pass 0 produces ⌈<em>N</em>/3⌉ runs of 3 pages, saving passes).</li>
+        </ul>
+      </div>
+
+      <!-- Interactive 2-Way Merge Sort Animator -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Step-Through: Two-Way External Merge Sort (Slide 13 Example, N = 7 pages)</span>
+          <div class="btn-group">
+            <button class="btn" id="twPrev">← Back</button>
+            <button class="btn primary" id="twNext">Next Pass →</button>
+            <button class="btn" id="twReset">Reset</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="status-strip">
+            <span>Stage: <strong id="twStage">Input File</strong></span>
+            <span>Runs: <strong id="twRunsCount">7 unsorted pages</strong></span>
+            <span>Cumulative Disk I/O: <strong id="twIO">0 pages</strong></span>
+          </div>
+          <div class="buf-grid" id="twBufs">
+            <div class="buf-box dim" id="twB1"><strong>INPUT 1</strong><br><span>Idle</span></div>
+            <div class="buf-box dim" id="twB2"><strong>INPUT 2</strong><br><span>Idle</span></div>
+            <div class="buf-box out dim" id="twBOut"><strong>OUTPUT</strong><br><span>Idle</span></div>
+          </div>
+          <div class="runs-row" id="twRuns"></div>
+          <p id="twExplain" style="margin:10px 0 0; font-size:14px;"></p>
+        </div>
+      </div>
+
+      <h3>2. General External Merge Sort (Using B Buffer Pages)</h3>
+      <p>If more than 3 buffer pages are available, leaving them idle wastes both Pass 0 and every merge pass. With <strong>B</strong> main-memory buffer pages and a file of <strong>N</strong> pages, we speed up both phases simultaneously:</p>
+
+      <div class="callout algo">
+        <div class="callout-title">Algorithm: General External Merge Sort (N pages, B buffer pages)</div>
+        <ol>
+          <li><strong>Pass 0 (Sorting Phase):</strong> Read <em>B</em> pages at a time into all <em>B</em> memory buffers, sort them internally, and write them out. This produces <span class="formula">⌈N / B⌉</span> sorted runs of <em>B</em> pages each (the last run may have fewer pages).</li>
+          <li><strong>Pass 1, 2, ... (Merging Phase):</strong> Reserve 1 buffer for <code>OUTPUT</code> and use the remaining <strong>B − 1</strong> buffers (<code>INPUT 1</code> … <code>INPUT B−1</code>) to perform a <strong>(B − 1)-way merge</strong>—merging up to <em>B − 1</em> sorted runs at once into a single larger run. Repeat until 1 sorted run remains.</li>
+        </ol>
+        <div class="formula">Number of passes = 1 + ⌈log<sub>B−1</sub> ⌈N / B⌉⌉ &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; Cost = 2N × (# of passes)</div>
+        <p style="margin:8px 0 0; font-size:13.5px; color:var(--muted);"><em>Textbook notation equivalence (Sec. 18.2):</em> <code>b = N</code>, <code>n<sub>B</sub> = B</code>, initial runs <code>n<sub>R</sub> = ⌈b / n<sub>B</sub>⌉</code>, degree of merging <code>d<sub>M</sub> = min(n<sub>B</sub> − 1, n<sub>R</sub>)</code>, total cost = <code>2b + 2b ⌈log<sub>d<sub>M</sub></sub> n<sub>R</sub>⌉</code>.</p>
+      </div>
+
+      <!-- General External Merge Sort Interactive Widget + Full Slide 16 Table -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Explorer: General External Merge Sort (Slide 15 Example &amp; Slide 16 Table)</span>
+          <button class="btn" id="genReset108">Load Slide Example (N=108, B=5)</button>
+        </div>
+        <div class="stage-box">
+          <div class="input-row">
+            <label>Pages (N): <input type="number" id="genN" value="108" min="1" max="1000000000"></label>
+            <label>Buffers (B): <input type="number" id="genB" value="5" min="3" max="10000"></label>
+            <button class="btn primary" id="genCalc">Compute Passes</button>
+          </div>
+          <div id="genOutput"></div>
+          <h4 style="margin-top:16px;">Slide 16 Reference Table: Number of Passes (Click any cell to inspect)</h4>
+          <div class="table-wrap">
+            <table class="clickable-table" id="passTable">
+              <thead>
+                <tr><th>N (Pages)</th><th>B = 3</th><th>B = 5</th><th>B = 9</th><th>B = 17</th><th>B = 129</th><th>B = 257</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3>3. Using B+ Trees for Sorting</h3>
+      <p>What if the table already has a <strong>B+ tree index</strong> on the sorting column(s)? Instead of running external merge sort, we can traverse the index from the root to the leftmost leaf and scan the leaf pages ("sequence set") in sorted order. Whether this beats external merge sort depends entirely on whether the B+ tree is <strong>clustered</strong> or <strong>unclustered</strong>.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Clustered B+ Tree — Good Idea!</h4>
+          <svg class="diagram" viewBox="0 0 340 185" role="img" aria-label="Simple clustered B+ tree diagram">
+            <defs>
+              <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d5fd6"/>
+              </marker>
+            </defs>
+            <!-- Simple index triangle -->
+            <polygon points="150,14 70,74 230,74" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="2"/>
+            <text x="150" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Index</text>
+            <text x="278" y="42" text-anchor="middle" font-size="10.5" fill="#526075">(Directs search)</text>
+            <!-- Arrows to leaves -->
+            <line x1="100" y1="74" x2="62" y2="96" stroke="#1d5fd6" stroke-width="1.5" marker-end="url(#arB)"/>
+            <line x1="150" y1="74" x2="150" y2="96" stroke="#1d5fd6" stroke-width="1.5" marker-end="url(#arB)"/>
+            <line x1="200" y1="74" x2="238" y2="96" stroke="#1d5fd6" stroke-width="1.5" marker-end="url(#arB)"/>
+            <!-- Leaf boxes (Data Entries) -->
+            <rect x="30" y="98" width="64" height="24" rx="4" fill="#dbeafe" stroke="#1d5fd6" stroke-width="1.5"/>
+            <rect x="118" y="98" width="64" height="24" rx="4" fill="#dbeafe" stroke="#1d5fd6" stroke-width="1.5"/>
+            <rect x="206" y="98" width="64" height="24" rx="4" fill="#dbeafe" stroke="#1d5fd6" stroke-width="1.5"/>
+            <line x1="94" y1="110" x2="115" y2="110" stroke="#0d8a6a" stroke-width="1.5" marker-end="url(#arB)"/>
+            <line x1="182" y1="110" x2="203" y2="110" stroke="#0d8a6a" stroke-width="1.5" marker-end="url(#arB)"/>
+            <text x="305" y="108" text-anchor="middle" font-size="10" font-weight="700" fill="#1b2230">Data Entries</text>
+            <text x="305" y="120" text-anchor="middle" font-size="9.5" fill="#526075">("Sequence set")</text>
+            <!-- Neat ordered arrows to data pages -->
+            <line x1="44" y1="122" x2="24" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <line x1="62" y1="122" x2="66" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <line x1="138" y1="122" x2="112" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <line x1="162" y1="122" x2="156" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <line x1="226" y1="122" x2="204" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <line x1="252" y1="122" x2="250" y2="150" stroke="#0d8a6a" stroke-width="1.4" marker-end="url(#arB)"/>
+            <!-- Data record pages -->
+            <rect x="8" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <rect x="52" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <rect x="96" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <rect x="140" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <rect x="186" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <rect x="232" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+            <text x="305" y="166" text-anchor="middle" font-size="10" font-weight="700" fill="#0d8a6a">Data Records</text>
+          </svg>
+          <p style="font-size:14px;"><strong>Cost (Alternative 1):</strong> Root to leftmost leaf, then retrieve all leaf pages sequentially.</p>
+          <p style="font-size:14px;"><strong>Cost (Alternative 2):</strong> Additional cost of retrieving data records, but because the file is clustered in sort order, <strong>each data page is fetched just once</strong>. <em>Always better than external sorting!</em></p>
+        </div>
+
+        <div class="card">
+          <h4>Unclustered B+ Tree — Usually Very Bad!</h4>
+          <svg class="diagram" viewBox="0 0 340 185" role="img" aria-label="Simple unclustered B+ tree diagram">
+            <defs>
+              <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+              </marker>
+            </defs>
+            <!-- Simple index triangle -->
+            <polygon points="150,14 70,74 230,74" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+            <text x="150" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">Index</text>
+            <text x="278" y="42" text-anchor="middle" font-size="10.5" fill="#526075">(Directs search)</text>
+            <!-- Arrows to leaves -->
+            <line x1="100" y1="74" x2="62" y2="96" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arR)"/>
+            <line x1="150" y1="74" x2="150" y2="96" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arR)"/>
+            <line x1="200" y1="74" x2="238" y2="96" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arR)"/>
+            <!-- Leaf boxes -->
+            <rect x="30" y="98" width="64" height="24" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="118" y="98" width="64" height="24" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="206" y="98" width="64" height="24" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+            <text x="305" y="108" text-anchor="middle" font-size="10" font-weight="700" fill="#1b2230">Data Entries</text>
+            <text x="305" y="120" text-anchor="middle" font-size="9.5" fill="#526075">("Sequence set")</text>
+            <!-- Scattered crisscrossing pointers -->
+            <line x1="42" y1="122" x2="198" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <line x1="76" y1="122" x2="24" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <line x1="136" y1="122" x2="244" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <line x1="164" y1="122" x2="66" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <line x1="224" y1="122" x2="112" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <line x1="254" y1="122" x2="156" y2="150" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#arR)"/>
+            <!-- Data record pages -->
+            <rect x="8" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="52" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="96" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="140" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="186" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <rect x="232" y="152" width="34" height="22" rx="3" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+            <text x="305" y="166" text-anchor="middle" font-size="10" font-weight="700" fill="#b91c1c">Data Records</text>
+          </svg>
+          <p style="font-size:14px;"><strong>Cost (Alternative 2):</strong> Each data entry contains the <code>rid</code> (record ID) of a data record scattered anywhere on disk. Following leaf entries in sorted order causes, in general, <strong>one disk I/O per data record</strong>—far worse than external sorting!</p>
+        </div>
+      </div>
+
+      <h3>4. External Sorting Summary Points (Slides 20–21)</h3>
+      <ul>
+        <li>External sorting is important enough that a DBMS may dedicate part of its buffer pool specifically for sorting.</li>
+        <li>External merge sort minimizes disk I/O cost: Pass 0 produces sorted runs of size <em>B</em> (# buffer pages), and later passes merge runs.</li>
+        <li>The number of runs merged at a time depends on <em>B</em> and the <strong>block size</strong>: a larger block size means <strong>less I/O cost per page</strong>, but also a <strong>smaller number of runs merged</strong> at once.</li>
+        <li>Choice of internal sort algorithm may matter: <strong>Quicksort</strong> is quick, whereas <strong>Heap / tournament sort</strong> is slower (about 2×) but produces longer runs.</li>
+        <li>The best sorts are wildly fast—still improving despite 40+ years of research.</li>
+      </ul>
+
+      <div class="callout flag">
+        <div class="callout-title">Three Source Gaps &amp; Likely Slide Typo (Slides 18–21)</div>
+        <ul>
+          <li><strong>Alternative 1 vs. Alternative 2:</strong> Slides 18–19 refer to "Alternative 1" and "Alternative 2" for B+ tree data entries (noting only that Alternative 2 stores each record's <code>rid</code>). Neither the slides nor Chapter 18 of the attached textbook formally defines Alternative 1 vs. Alternative 2 (because Slides 12–21 come from a different slide deck than Chapter 18).</li>
+          <li><strong>Unexplained summary bullets:</strong> Slides 20–21 state that larger block size lowers I/O cost per page while reducing the number of runs merged, and that heap/tournament sort is 2× slower yet yields longer runs, without either the slides or Chapter 18 explaining the underlying mechanics.</li>
+          <li><strong>Likely garbled wording on Slide 20:</strong> Slide 20 writes <em>"In practice, # of runs rarely more than 2 or 3."</em> Looking at Slide 16's table, the number of <strong>passes</strong> (not runs) is typically 2 or 3 for realistic buffer sizes (<em>B</em> = 129 or 257), whereas Pass 0 creates thousands of runs. The slide almost certainly meant <strong># of passes</strong>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4 ==================== -->
+    <section class="chapter-sec" id="sec-4">
+      <h2><span class="sec-badge">04</span>Algorithms for the SELECT Operation</h2>
+      <div class="bridge">
+        <strong>From sorting files to filtering records:</strong> With external sorting established as a workhorse tool, we now examine how the DBMS executes individual relational algebra operators—starting with <code>SELECT</code> (σ), which is fundamentally a <strong>search operation</strong> to locate records in a disk file that satisfy a selection condition.
+      </div>
+
+      <p>Search algorithms fall into two families: <strong>file scan</strong> algorithms scan the records of a file directly to test the condition, while <strong>index scan</strong> algorithms use an index to avoid scanning the whole file.</p>
+
+      <h3>Simple Selection Methods (S1 – S6)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th style="width:85px;">Method</th><th>Name</th><th>When Applicable</th><th>How It Works &amp; Slide Example</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>S1</strong></td>
+              <td>Linear search (brute force)</td>
+              <td>Any file, any condition</td>
+              <td>Read every disk block into a memory buffer, test every record in the block against the condition.</td>
+            </tr>
+            <tr>
+              <td><strong>S2</strong></td>
+              <td>Binary search</td>
+              <td>Equality on a <strong>key attribute</strong> on which the file is <strong>ordered</strong></td>
+              <td>Perform binary search across the ordered file blocks.<br><em>Ex:</em> <code>σ<sub>Ssn='123456789'</sub>(EMPLOYEE)</code> if <code>Ssn</code> is the ordering attribute.</td>
+            </tr>
+            <tr>
+              <td><strong>S3a</strong></td>
+              <td>Using a primary index</td>
+              <td>Equality on a <strong>key attribute</strong> with a <strong>primary index</strong></td>
+              <td>Use the primary index to retrieve <strong>at most one record</strong>.<br><em>Ex:</em> <code>σ<sub>Ssn='123456789'</sub>(EMPLOYEE)</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>S3b</strong></td>
+              <td>Using a hash key</td>
+              <td>Equality on a <strong>key attribute</strong> with a <strong>hash key</strong></td>
+              <td>Hash the key value to retrieve <strong>at most one record</strong>.<br><em>Ex:</em> <code>σ<sub>Ssn='123456789'</sub>(EMPLOYEE)</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>S4</strong></td>
+              <td>Primary index for multiple records</td>
+              <td>Comparison (<code>&gt;, &gt;=, &lt;, &lt;=</code>) on a <strong>key field</strong> with a <strong>primary index</strong></td>
+              <td>Use the index to locate the first record matching the equality value, then scan all <em>subsequent</em> records (for <code>&gt;</code>, <code>&gt;=</code>) or all <em>preceding</em> records (for <code>&lt;</code>, <code>&lt;=</code>) in the ordered file.<br><em>Ex:</em> <code>σ<sub>Dnumber&gt;5</sub>(DEPARTMENT)</code> (find <code>Dnumber=5</code>, read subsequent; for <code>&lt;5</code>, read preceding).</td>
+            </tr>
+            <tr>
+              <td><strong>S5</strong></td>
+              <td>Clustering index for multiple records</td>
+              <td>Equality on a <strong>non-key attribute</strong> with a <strong>clustering index</strong></td>
+              <td>Use the clustering index to retrieve all qualifying records (stored together).<br><em>Ex:</em> <code>σ<sub>Dno=5</sub>(EMPLOYEE)</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>S6</strong></td>
+              <td>Secondary (B+ tree) index</td>
+              <td>Equality <em>or</em> range query (<code>&gt;, &gt;=, &lt;, &lt;=</code>) on an indexed field</td>
+              <td><strong>Equality:</strong> retrieves 1 record if key (unique), or multiple records if non-key.<br><strong>Range query:</strong> leaf nodes hold indexed values in order, so a leaf sequence matching the range gives record pointers to qualifying records. <em>Ex:</em> <code>3,000 &lt;= Salary &lt;= 4,000</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Conjunctive (Logical AND) vs. Disjunctive (Logical OR) Selection</h3>
+      <p>Real queries often combine multiple simple conditions. The logical connective dramatically changes how well the optimizer can use indexes:</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Conjunctive Selection (AND) — Slides 18-29 &amp; 18-30</h4>
+          <p><em>Example:</em> <code>σ<sub>Dno=5 AND Salary&gt;30000 AND Sex='F'</sub>(EMPLOYEE)</code></p>
+          <ol>
+            <li><strong>Using an individual index:</strong> If <em>any single</em> condition has an access path (S2–S6), retrieve records using that path and check each retrieved record against the remaining conditions in memory.</li>
+            <li><strong>Using a composite index:</strong> If 2+ attributes are in equality conditions and a composite index (or hash structure) exists on the combined fields, use it directly.<br><em>Ex:</em> Composite key <code>(Essn, Pno)</code> on <code>WORKS_ON</code> for <code>σ<sub>Essn='123456789' AND Pno=10</sub>(WORKS_ON)</code>.</li>
+            <li><strong>Intersection of record pointers:</strong> If secondary indexes storing <strong>record pointers</strong> (not block pointers) exist on all or some equality conditions, fetch each index's pointer set, <strong>intersect</strong> those sets, and retrieve only the matching records directly. If only some conditions are indexed, test the retrieved records against the remaining conditions.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h4>Disjunctive Selection (OR) — Slide 18-31</h4>
+          <p><em>Example:</em> <code>σ<sub>Dno=5 OR Salary&gt;30000 OR Sex='F'</sub>(EMPLOYEE)</code></p>
+          <p><strong>Much harder to process and optimize:</strong> The answer is the <strong>union</strong> of records satisfying the individual conditions.</p>
+          <ul>
+            <li>If <strong>even one</strong> simple condition lacks an access path, you are forced to fall back to <strong>brute-force linear search (S1)</strong> (because you must inspect every record to check that unindexed condition anyway!).</li>
+            <li><strong>Only if every</strong> simple condition has an access path can the DBMS retrieve the qualifying records (or record IDs) for each condition and apply <strong>union</strong> to eliminate duplicates.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Missing Method Reference Flag (Slide 18-31)</div>
+        Slide 18-31 states that <em>"All the methods S1 through S7 are applicable for each simple condition yielding a possible set of record ids."</em> Notice that the lecture slides cover <strong>S1 through S6</strong> and omit S7 entirely (S7 in the textbook covers bitmap and functional indexes). Since the slides dictate exam scope, focus on S1–S6 and recognize that "S7" on Slide 18-31 is simply a leftover textbook reference.
+      </div>
+
+      <h3>Choosing the Best Path: Estimating Selectivity</h3>
+      <p>Whenever more than one attribute in a conjunctive selection has an access path, the query optimizer must choose the path that retrieves the <strong>fewest records</strong> most efficiently. To do this, it estimates each condition's <strong>selectivity</strong> using statistics stored in the <strong>DBMS Catalog</strong>:</p>
+      <div class="formula">Selectivity = (Number of records satisfying condition) / (Total number of records in file) &nbsp; ∈ [0, 1]</div>
+      <p style="margin-top:8px;">A selectivity of <strong>0</strong> means no records satisfy the condition; a selectivity of <strong>1</strong> means all records satisfy it. <strong>The smaller the estimated selectivity, the higher the desirability of using that condition first</strong> to retrieve records, because fewer records have to be fetched from disk and tested against the remaining conditions.</p>
+    </section>
+
+    <!-- ==================== SECTION 5 ==================== -->
+    <section class="chapter-sec" id="sec-5">
+      <h2><span class="sec-badge">05</span>Implementing the JOIN Operation</h2>
+      <div class="bridge">
+        <strong>From single-file search to multi-file matching:</strong> While <code>SELECT</code> filters a single file, queries routinely combine records across two files (<strong>two-way join</strong>, e.g., <code>R ⋈<sub>A=B</sub> S</code>) or more than two files (<strong>multiway join</strong>, e.g., <code>R ⋈<sub>A=B</sub> S ⋈<sub>C=D</sub> T</code>). <code>JOIN</code> is one of the most time-consuming operations in query processing. Here we focus on <strong>EQUIJOIN</strong> (and <strong>NATURAL JOIN</strong>), illustrated with two running examples: <strong>(OP6)</strong> <code>EMPLOYEE ⋈<sub>DNO=DNUMBER</sub> DEPARTMENT</code> and <strong>(OP7)</strong> <code>DEPARTMENT ⋈<sub>MGRSSN=SSN</sub> EMPLOYEE</code>.
+      </div>
+
+      <h3>Four Core Join Algorithms (J1 – J4)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th style="width:55px;">ID</th><th>Algorithm</th><th>Requirements</th><th>How It Works</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>J1</strong></td>
+              <td><strong>Nested-loop join</strong> (nested-block join)</td>
+              <td>None (brute force; no access paths needed)</td>
+              <td>For each record <code>t</code> in <code>R</code> (outer loop), retrieve every record <code>s</code> from <code>S</code> (inner loop) and test <code>t[A] = s[B]</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>J2</strong></td>
+              <td><strong>Index-based nested-loop join</strong></td>
+              <td>Index or hash key on one join attribute (say <code>B</code> of <code>S</code>)</td>
+              <td>Retrieve each record <code>t</code> in <code>R</code> one at a time, then use the access structure on <code>S.B</code> to fetch directly all matching records <code>s</code> where <code>s[B] = t[A]</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>J3</strong></td>
+              <td><strong>Sort-merge join</strong></td>
+              <td><code>R</code> sorted on <code>A</code>, <code>S</code> sorted on <code>B</code> (or sort first via external sorting)</td>
+              <td>Most efficient when already physically sorted. Both files are scanned concurrently in order of join attributes, matching equal values. Each file is scanned <strong>only once</strong>—<em>unless</em> both <code>A</code> and <code>B</code> are non-key attributes (requiring slight modification for duplicate matches).</td>
+            </tr>
+            <tr>
+              <td><strong>J4</strong></td>
+              <td><strong>Partition-hash join</strong></td>
+              <td>Same hash function <code>h</code> on <code>R.A</code> and <code>S.B</code></td>
+              <td>Single pass through the <strong>smaller</strong> file (say <code>R</code>) hashes its records into hash file buckets. Then a single pass through the other file (<code>S</code>) hashes each record to the matching bucket and combines it with all matching records from <code>R</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Sketch of the Sort-Merge Join Algorithm (Slide 34 / Figure 18.3a)</h3>
+      <div class="callout algo">
+        <div class="callout-title">Algorithm: T ← R ⋈<sub>A=B</sub> S (Assumes R has n tuples, S has m tuples)</div>
+<pre><code>1. sort the tuples in R on attribute A;
+2. sort the tuples in S on attribute B;
+3. set i ← 1, j ← 1;
+4. while (i &lt;= n) and (j &lt;= m) do {
+     if R(i)[A] &gt; S(j)[B]       then set j ← j + 1;
+     elseif R(i)[A] &lt; S(j)[B]   then set i ← i + 1;
+     else {  /* R(i)[A] = S(j)[B], so output matched tuple */
+       output &lt;R(i), S(j)&gt; to T;
+       /* output other tuples in S that match R(i), if any */
+       set l ← j + 1;
+       while (l &lt;= m) and (R(i)[A] = S(l)[B]) do {
+         output &lt;R(i), S(l)&gt; to T;
+         set l ← l + 1;
+       }
+       /* output other tuples in R that match S(j), if any */
+       set k ← i + 1;
+       while (k &lt;= n) and (R(k)[A] = S(j)[B]) do {
+         output &lt;R(k), S(j)&gt; to T;
+         set k ← k + 1;
+       }
+       set i ← k, j ← l;
+     }
+   }</code></pre>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Two Critical Flags on the Sort-Merge Join Algorithm (Slide 34 &amp; Textbook Fig. 18.3a)</div>
+        <ol>
+          <li><strong>Typography trap (<code>l</code> vs. <code>1</code>):</strong> The final line inside the <code>else</code> block is <code>set i ← k, j ← l</code> (lowercase letter <strong>L</strong>), NOT numeral <code>1</code>! Slide 34's font makes <code>l</code> look almost identical to <code>1</code>. Setting <code>j ← 1</code> would restart <code>S</code> from the beginning in an infinite loop.</li>
+          <li><strong>Logic bug when BOTH <code>A</code> and <code>B</code> have duplicates:</strong> Suppose <code>R</code> has two tuples with value 5 (<code>r1, r2</code>) and <code>S</code> has two tuples with value 5 (<code>s1, s2</code>). The slide/book code outputs <code>&lt;r1,s1&gt;</code>, then the <code>l</code>-loop outputs <code>&lt;r1,s2&gt;</code>, then the <code>k</code>-loop outputs <code>&lt;r2,s1&gt;</code>, and then jumps <code>i ← k, j ← l</code>—<strong>completely missing <code>&lt;r2,s2&gt;</code>!</strong> To handle many-to-many matches correctly, a nested loop over the entire matching block <code>i..k−1</code> × <code>j..l−1</code> is required (re-scanning the matching group of <code>S</code> for every matching tuple of <code>R</code>). You can inspect this exact bug in the interactive tracer in Section 6!</li>
+        </ol>
+      </div>
+
+      <h3>Why Buffer Space &amp; Outer-Loop Choice Matter in J1 (Slide 18-38)</h3>
+      <p>Available main-memory buffer space strongly affects nested-loop join (<strong>J1</strong>). Rather than reading one outer block at a time, J1 reads <strong>as many blocks as possible at a time</strong> from the outer-loop file into memory. With <em>n<sub>B</sub></em> total memory buffers, 1 buffer is reserved for reading one block at a time of the inner file and 1 buffer for the joined output file, leaving <strong>n<sub>B</sub> − 2</strong> buffers for the outer file. Each chunk of <em>n<sub>B</sub> − 2</em> outer blocks triggers one full scan of the inner file:</p>
+      <div class="formula">Total Block Reads = b<sub>outer</sub> + ⌈b<sub>outer</sub> / (n<sub>B</sub> − 2)⌉ × b<sub>inner</sub></div>
+      <p style="margin-top:8px;"><strong>Why it is advantageous to put the file with fewer blocks in the outer loop:</strong> Making <em>b<sub>outer</sub></em> small minimizes the ceiling factor <code>⌈b<sub>outer</sub> / (n<sub>B</sub> − 2)⌉</code>, drastically reducing how many times the large inner file must be re-read from disk (plus writing <em>b<sub>RES</sub></em> result blocks once regardless of loop order).</p>
+
+      <h3>Why the Join Selection Factor Dominates J2 (Slide 18-39)</h3>
+      <p>In index-based nested-loop join (<strong>J2</strong>), performance hinges on the <strong>join selection factor</strong>: the fraction of records in one file that will be joined with records in the other file for a given equijoin condition.</p>
+
+      <div class="callout example">
+        <div class="callout-title">Worked Example: OP7 — DEPARTMENT ⋈<sub>MGRSSN=SSN</sub> EMPLOYEE (Slide 18-39)</div>
+        <p><strong>Initial State</strong> (parameters from textbook Sec. 18.4.3 backing Slide 18-39's numbers): <code>DEPARTMENT</code> has <strong>50 records</strong> in <strong>10 blocks</strong> (secondary index on <code>Mgr_ssn</code> with 2 levels). <code>EMPLOYEE</code> has <strong>6,000 records</strong> in <strong>2,000 blocks</strong> (secondary index on <code>Ssn</code> with 4 levels). Every one of the 50 departments has 1 manager in <code>EMPLOYEE</code>, while <strong>5,950 employees do not manage any department</strong>.</p>
+        <div class="grid-2">
+          <div class="card" style="border-color:var(--danger);">
+            <h4 style="color:var(--danger);">Option 1: EMPLOYEE in Outer Loop</h4>
+            <p>Read every <code>EMPLOYEE</code> record, probe index on <code>DEPARTMENT.Mgr_ssn</code>. For 5,950 employees, the lookup finds nothing—wasted I/Os!</p>
+            <p><strong>Block accesses:</strong> <code>2,000 + 6,000 × (2 + 1)</code> = <strong>≈ 20,000 blocks</strong></p>
+            <p><strong>Join selection factor (EMPLOYEE):</strong> <code>50 / 6,000 ≈ 0.008</code> (only 0.8% join)</p>
+          </div>
+          <div class="card" style="border-color:var(--accent-2);">
+            <h4 style="color:var(--accent-2);">Option 2: DEPARTMENT in Outer Loop ✓</h4>
+            <p>Read every <code>DEPARTMENT</code> record, probe index on <code>EMPLOYEE.Ssn</code>. Every single lookup finds a matching manager.</p>
+            <p><strong>Block accesses:</strong> <code>10 + 50 × (4 + 1)</code> = <strong>≈ 260 blocks</strong> (77× faster!)</p>
+            <p><strong>Join selection factor (DEPARTMENT):</strong> <code>50 / 50 = 1.0</code> (100% join)</p>
+          </div>
+        </div>
+        <p style="margin:6px 0 0;"><strong>Rule:</strong> In J2, place the smaller file—or the file with the higher join selection factor—in the outer loop.</p>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Truncated Number Flag (Slide 18-39)</div>
+        At the bottom right of Slide 18-39, the text <code>0.008</code> is cut off by the slide number, displaying only <code>0.0Slide 18-39</code>. The exact join selection factor of <code>EMPLOYEE</code> is <strong>50 / 6,000 ≈ 0.008</strong> (0.8%).
+      </div>
+
+      <!-- Interactive Buffer & Outer-Loop Comparison Widget -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Comparison: Outer vs. Inner Loop Cost (J1 Nested-Loop on OP6)</span>
+          <div class="btn-group">
+            <button class="btn primary" id="j1Swap">Swap Outer &amp; Inner File</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="input-row">
+            <label>Buffers (n<sub>B</sub>): <input type="number" id="j1NB" value="7" min="3" max="500"></label>
+            <span style="font-size:13.5px; color:var(--muted);">Files: <code>DEPARTMENT</code> (10 blocks) &amp; <code>EMPLOYEE</code> (2,000 blocks)</span>
+          </div>
+          <div id="j1Result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 6 ==================== -->
+    <section class="chapter-sec" id="sec-6">
+      <h2><span class="sec-badge">06</span>Algorithms for PROJECT and Set Operations</h2>
+      <div class="bridge">
+        <strong>Reusing sorting and hashing beyond joins:</strong> Both <code>JOIN</code> and <code>SELECT</code> return whole rows matching predicates, but queries also strip away unwanted columns (<code>PROJECT</code>) and combine whole result sets (<code>UNION</code>, <code>INTERSECTION</code>, <code>SET DIFFERENCE</code>, <code>CARTESIAN PRODUCT</code>). Because relational algebra defines relations as <em>sets</em> with no duplicate tuples, these operations reuse the exact same two engines we just met—<strong>sorting</strong> and <strong>hashing</strong>—to detect and eliminate duplicates.
+      </div>
+
+      <h3>1. Implementing PROJECT (π)</h3>
+      <p>In <strong>Relational Algebra</strong>, <code>π<sub>&lt;attribute list&gt;</sub>(R)</code> keeps only the listed columns and removes all duplicate tuples. In <strong>SQL</strong>, by contrast, duplicates are <strong>not</strong> eliminated by default—only when the keyword <code>DISTINCT</code> is specified.</p>
+      <ul>
+        <li><strong>Fast path (key included):</strong> If <code>&lt;attribute list&gt;</code> includes a key of <code>R</code>, no duplicates can exist, so simply project each tuple with no duplicate-elimination step.</li>
+        <li><strong>Duplicate elimination via sorting:</strong> Project all tuples into temporary result <code>T'</code>, sort <code>T'</code> so identical tuples appear consecutively, and scan once to keep one copy of each distinct tuple.</li>
+        <li><strong>Duplicate elimination via hashing:</strong> Hash each projected record into a bucket of an in-memory hash table; check it against records already in that bucket, and discard it if it is already present.</li>
+      </ul>
+
+      <div class="callout algo">
+        <div class="callout-title">Algorithm: T ← π<sub>&lt;attribute list&gt;</sub>(R) via Sorting (Slide 18-41 / Figure 18.3b)</div>
+<pre><code>1. create a tuple t[&lt;attribute list&gt;] in T' for each tuple t in R;
+   /* T' has n projected tuples before duplicate elimination */
+2. if &lt;attribute list&gt; includes a key of R
+     then T ← T'
+   else {
+     sort the tuples in T';
+     set i ← 1, j ← 2;
+     while i &lt;= n do {
+       output the tuple T'[i] to T;
+       while (j &lt;= n) and (T'[i] = T'[j]) do j ← j + 1;
+       i ← j; j ← i + 1;
+     }
+   }</code></pre>
+      </div>
+
+      <h3>2. CARTESIAN PRODUCT and Set Operations</h3>
+      <p><strong>CARTESIAN PRODUCT (<code>R × S</code>):</strong> Combines every record of <code>R</code> with every record of <code>S</code>, keeping all attributes from both. If <code>R</code> has <em>n</em> records and <em>j</em> attributes, and <code>S</code> has <em>m</em> records and <em>k</em> attributes, then <code>R × S</code> produces <strong>n × m records</strong> with <strong>j + k attributes</strong>. Because this explodes in size, it is very expensive and should be avoided whenever possible (e.g., replaced by a join during optimization).</p>
+
+      <p>The three union-compatible set operations—<strong>UNION (<code>R ∪ S</code>)</strong>, <strong>INTERSECTION (<code>R ∩ S</code>)</strong>, and <strong>SET DIFFERENCE (<code>R − S</code>)</strong>—must always return distinct results and are implemented via either <strong>Sort-Merge</strong> or <strong>Hashing</strong>:</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Sort-Merge Technique (Slides 18-43 to 18-46)</h4>
+          <p>Sort both <code>R</code> (<em>n</em> tuples) and <code>S</code> (<em>m</em> tuples) on the same unique sort attributes, then perform one concurrent scan with pointers <code>i ← 1, j ← 1</code>:</p>
+          <ul>
+            <li><strong>UNION (<code>R ∪ S</code>):</strong> Emit the smaller tuple and advance its pointer. If <code>R(i) = S(j)</code>, skip one duplicate (<code>j ← j + 1</code>; <code>R(i)</code> is emitted next). Append any remaining tail of <code>R</code> or <code>S</code>.</li>
+            <li><strong>INTERSECTION (<code>R ∩ S</code>):</strong> Advance the pointer of the smaller tuple without emitting. Only when <code>R(i) = S(j)</code>, emit <code>R(i)</code> and advance both <code>i</code> and <code>j</code>.</li>
+            <li><strong>SET DIFFERENCE (<code>R − S</code>):</strong> If <code>R(i) &gt; S(j)</code>, advance <code>j</code>. If <code>R(i) &lt; S(j)</code>, <code>R(i)</code> has no match, so emit <code>R(i)</code> and advance <code>i</code>. If equal, skip both (<code>i++, j++</code>). Append any remaining tail of <code>R</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Hashing Technique (Slide 18-47)</h4>
+          <p>Scan and partition one table (<code>R</code>) into an in-memory hash table with buckets, then scan records of <code>S</code> one by one to probe the appropriate bucket:</p>
+          <ul>
+            <li><strong>UNION (<code>R ∪ S</code>):</strong> Partition <code>R</code> into buckets; probe with each record of <code>S</code> and insert it into the bucket only if it is not a duplicate.</li>
+            <li><strong>INTERSECTION (<code>R ∩ S</code>):</strong> Partition <code>R</code> into buckets; probe with each record of <code>S</code>—if an identical record from <code>R</code> is found, output it to the result file.</li>
+            <li><strong>SET DIFFERENCE (<code>R − S</code>):</strong> Partition <code>R</code> into buckets; probe with each record of <code>S</code>—if an identical record is found in the bucket, <strong>remove</strong> it from the bucket. Remaining records form <code>R − S</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Typo Flag in Intersection Algorithm (Slide 18-45 &amp; Textbook Fig. 18.3d)</div>
+        In the <code>else</code> branch of <code>T ← R ∩ S</code> (when <code>R(i) = S(j)</code>), both Slide 18-45 and textbook Figure 18.3(d) write <code>output R(j) to T;</code>. Because <code>j</code> indexes <code>S</code> (not <code>R</code>—and can even be larger than <code>n</code>!), this is a clear typo for <strong><code>output R(i) to T;</code></strong> (or <code>S(j)</code>).
+      </div>
+
+      <!-- Interactive Sort-Merge Join & Set Operations Tracer -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Step-Through Tracer: Sort-Merge Algorithms (Join, Union, Intersection, Difference)</span>
+          <div class="btn-group">
+            <button class="btn active-tab" onclick="setSmMode('join', this)">Join (R ⋈ S)</button>
+            <button class="btn" onclick="setSmMode('union', this)">Union (R ∪ S)</button>
+            <button class="btn" onclick="setSmMode('intersect', this)">Intersect (R ∩ S)</button>
+            <button class="btn" onclick="setSmMode('diff', this)">Diff (R − S)</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="status-strip" style="justify-content:space-between; align-items:center;">
+            <div>
+              <span>Step: <strong id="smStepNum">0</strong></span> &nbsp;|&nbsp;
+              <span>Pointers: <strong id="smPtrs">i = 1, j = 1</strong></span>
+            </div>
+            <div class="btn-group">
+              <button class="btn" id="smPrev">← Back</button>
+              <button class="btn primary" id="smNext">Next Step →</button>
+              <button class="btn" id="smReset">Reset</button>
+            </div>
+          </div>
+          <div class="trace-cols">
+            <div>
+              <div style="font-weight:700; font-size:13px; margin-bottom:4px;">Sorted Relation R</div>
+              <div id="smListR"></div>
+            </div>
+            <div>
+              <div style="font-weight:700; font-size:13px; margin-bottom:4px;">Sorted Relation S</div>
+              <div id="smListS"></div>
+            </div>
+            <div>
+              <div style="font-weight:700; font-size:13px; margin-bottom:4px;">Output Relation T</div>
+              <div id="smListT"></div>
+            </div>
+          </div>
+          <p id="smExplain" style="margin:12px 0 0; font-size:14px; padding:9px 12px; background:var(--surface-2); border-radius:7px;"></p>
+        </div>
+      </div>
+
+      <h3>3. Anti-Join for SET DIFFERENCE &amp; SQL Set vs. Bag Variants (Slide 18-48)</h3>
+      <p>In SQL, <code>SET DIFFERENCE</code> is written <code>MINUS</code> or <code>EXCEPT</code>, and can be transformed directly into an <strong>anti-join</strong>:</p>
+      <div class="callout example">
+        <div class="callout-title">Worked Example: Transforming SQL MINUS into Anti-Join (Slide 18-48)</div>
+<pre><code>-- Find departments that have no employees:
+SELECT Dnumber FROM DEPARTMENT
+MINUS
+SELECT Dno FROM EMPLOYEE;
+
+-- Transformed into Anti-Join (A=):
+SELECT DISTINCT DEPARTMENT.Dnumber
+FROM DEPARTMENT, EMPLOYEE
+WHERE DEPARTMENT.Dnumber A= EMPLOYEE.Dno;</code></pre>
+      </div>
+      <p>Finally, SQL provides two families of set operations: <code>UNION</code>, <code>INTERSECTION</code> (SQL <code>INTERSECT</code>), and <code>EXCEPT</code>/<code>MINUS</code> operate on traditional <strong>sets</strong> (no duplicate records in the result), whereas <code>UNION ALL</code>, <code>INTERSECTION ALL</code>, and <code>EXCEPT ALL</code> operate on <strong>multisets (bags)</strong> and retain duplicates.</p>
+    </section>
+
+    <!-- ==================== SECTION 7 ==================== -->
+    <section class="chapter-sec" id="sec-7">
+      <h2><span class="sec-badge">07</span>Aggregate Operations &amp; Specialized Joins</h2>
+      <div class="bridge">
+        <strong>Summarizing groups and handling non-standard joins:</strong> Just as set operations leveraged indexes, sorting, and hashing, SQL queries also summarize entire tables or grouped partitions using aggregate operators—and require join variants that preserve unmatched tuples (outer joins) or compare via inequalities (non-equi-joins).
+      </div>
+
+      <h3>1. Implementing Aggregate Operations (Slides 18-49 to 18-51)</h3>
+      <p>Aggregate operators—<code>MIN</code>, <code>MAX</code>, <code>COUNT</code>, <code>AVERAGE</code>, and <code>SUM</code>—can always be computed with a full table scan, or far more cheaply with an index or catalog metadata when available:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Aggregate</th><th>Fast Execution Without Full Table Scan</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>MAX / MIN</strong><br><em>Ex:</em> <code>SELECT MAX(Salary) FROM EMPLOYEE</code></td>
+              <td>With an ascending <strong>B+ tree index</strong> on <code>Salary</code>, follow the <strong>rightmost pointer</strong> from root to rightmost leaf for <code>MAX</code> (last entry), or the <strong>leftmost pointer</strong> to leftmost leaf for <code>MIN</code> (first entry). No data records need to be fetched!</td>
+            </tr>
+            <tr>
+              <td><strong>AVERAGE / SUM</strong></td>
+              <td>Can be computed from a <strong>dense index</strong> (one entry per record) by aggregating values inside the index directly. A <strong>nondense index</strong> can also be used <em>only if</em> each index entry stores the actual count of records associated with that key value.</td>
+            </tr>
+            <tr>
+              <td><strong>COUNT / COUNT(*)</strong></td>
+              <td><code>COUNT</code> on an attribute can be computed from an index in the same way. If <code>COUNT(*)</code> is applied to an <strong>entire relation</strong>, the current record count can be retrieved directly from the <strong>DBMS catalog</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>GROUP BY</strong><br><em>Ex:</em> <code>SELECT Dno, AVG(Salary) FROM EMPLOYEE GROUP BY Dno</code></td>
+              <td>The table must first be partitioned into groups sharing the same grouping attribute value(s), using <strong>sorting</strong> or <strong>hashing</strong> on the grouping attributes, and the aggregate is computed separately for each group.<br><strong>Answering Slide 18-51's question ("What if we have a Clustering index on the grouping attributes?"):</strong> The records are <em>already physically grouped</em> into subsets by the clustering index, so neither sorting nor hashing is needed—just compute the aggregate directly on each group!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>2. Implementing Different Types of JOINS (Slides 18-52 to 16-55)</h3>
+      <p>Beyond standard <code>INNER JOIN</code>, DBMSs must support <strong>outer joins</strong> (<code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code>), <strong>semi-joins</strong>, <strong>anti-joins</strong>, and <strong>non-equi-joins (theta joins)</strong>.</p>
+
+      <div class="callout example">
+        <div class="callout-title">Worked Example: LEFT OUTER JOIN (Slides 18-52 to 18-54)</div>
+<pre><code>SELECT E.Lname, E.Fname, D.Dname
+FROM (EMPLOYEE E LEFT OUTER JOIN DEPARTMENT D ON E.Dno = D.Dnumber);</code></pre>
+        <p>Returns every employee with their department name—just like an inner join—<strong>except</strong> if an <code>EMPLOYEE</code> tuple has no matching department, the employee still appears with <code>Dname = NULL</code>. Conceptually, an outer join is a combination of an <strong>inner join and an anti-join</strong>.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Approach A: Modifying Join Algorithms (Preferred)</h4>
+          <p>Modify nested-loop (J1) or index-based nested-loop (J2) join: for a <strong>LEFT OUTER JOIN</strong>, place the <strong>left relation in the outer loop</strong> (since every left tuple must appear in the result). Emit joined tuples whenever matches exist; if no match is found, emit the left tuple padded with <code>NULL</code>(s). Sort-merge (J3) and hash-join (J4) can also be extended for outer joins (and <code>RIGHT OUTER JOIN</code> simply swaps operands; <code>FULL OUTER JOIN</code> pads unmatched tuples from both sides).</p>
+        </div>
+        <div class="card">
+          <h4>Approach B: Relational Algebra Sequence (4 Steps)</h4>
+          <ol style="font-size:14px;">
+            <li><strong>Inner join:</strong> <code>TEMP1 ← π<sub>Lname, Fname, Dname</sub>(EMPLOYEE ⋈<sub>Dno=Dnumber</sub> DEPARTMENT)</code></li>
+            <li><strong>Unmatched left rows:</strong> <code>TEMP2 ← π<sub>Lname, Fname</sub>(EMPLOYEE) − π<sub>Lname, Fname</sub>(TEMP1)</code> (computable via anti-join on <code>Lname, Fname</code>)</li>
+            <li><strong>NULL padding:</strong> <code>TEMP2 ← TEMP2 × NULL</code></li>
+            <li><strong>Union:</strong> <code>RESULT ← TEMP1 ∪ TEMP2</code> (disjoint, so no duplicate removal needed)</li>
+          </ol>
+          <p style="font-size:13.5px; color:var(--muted); margin-bottom:0;"><strong>Cost:</strong> Sum of all 4 steps. <em>Why Approach A / inner-join + anti-join is preferred:</em> Approach B stores and re-processes temporary tables multiple times.</p>
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>Semi-Join &amp; Anti-Join:</strong> Implemented as extensions of the join algorithms in Section 5 (semi-join stops searching as soon as the first match is found and outputs the outer tuple; anti-join stops on the first match and rejects the outer tuple).</li>
+        <li><strong>Non-Equi-Join (Theta Join):</strong> Join condition uses inequality operators (<code>&lt;, &lt;=, &gt;, &gt;=, !=</code>). All join methods discussed apply <strong>EXCEPT hash-based algorithms cannot be used</strong>, because hashing groups equal values into the same bucket and cannot evaluate inequalities.</li>
+      </ul>
+
+      <div class="callout flag">
+        <div class="callout-title">Two Minor Reference Typos Flagged (Slides 18-54 &amp; 16-55)</div>
+        <ul>
+          <li>Slide 18-54 (and textbook p. 680) refers to the anti-join section as <em>"Section 18.5.2"</em>; the actual textbook section number is <strong>Section 18.5.1</strong>.</li>
+          <li>Slide 53 is misnumbered <em>"Slide 16-55"</em> instead of <strong>Slide 18-55</strong>, and Slide 18-49 writes <code>B<sub>+</sub>-tree</code> instead of <code>B<sup>+</sup>-tree</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 8 ==================== -->
+    <section class="chapter-sec" id="sec-8">
+      <h2><span class="sec-badge">08</span>Combining Operations Using Pipelining &amp; Iterators</h2>
+      <div class="bridge">
+        <strong>Eliminating temporary-file overhead between operators:</strong> A real SQL query translates into a <em>sequence</em> of relational algebra operators—for example, two <code>SELECT</code>s feeding a <code>JOIN</code> followed by a <code>PROJECT</code>. Executing one operator at a time forces the DBMS to write each intermediate result to a temporary file on disk and immediately read it back—a strategy called <strong>materialized evaluation</strong>. To avoid this excessive I/O overhead, the DBMS combines multiple operations into a single stream using <strong>pipelining</strong>.
+      </div>
+
+      <p><strong>Pipelining</strong> (also called <strong>stream-based processing</strong>) dynamically generates execution code that combines multiple operations so that as soon as one operator produces a result tuple, it feeds that tuple directly as input to the next operator—never writing intermediate tables to disk. For example, when a <code>JOIN</code> follows two <code>SELECT</code> operations on base relations, qualifying tuples from each <code>SELECT</code> stream straight into the <code>JOIN</code>.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Two Distinct Benefits of Pipelining</h4>
+          <ol>
+            <li><strong>Eliminates disk I/O overhead:</strong> Avoids the cost and time delay of writing intermediate results to disk and reading them back.</li>
+            <li><strong>Faster first results:</strong> Starts generating final output tuples as quickly as possible—while the rest of the pipelined intermediate tables are still being processed.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h4>Iterators for Physical Operations</h4>
+          <p>An <strong>iterator</strong> is an operator implemented to output <strong>one tuple at a time</strong>. Many iterators can be active simultaneously up the execution tree. Each iterator implements three interface methods:</p>
+          <ol>
+            <li><code>Open()</code>: allocates input/output buffers and data structures, receives arguments (e.g., predicates), and calls <code>Open()</code> on its inputs.</li>
+            <li><code>Get_Next()</code>: calls <code>Get_Next()</code> on its inputs, executes the operator logic, returns the next output tuple, updates state (or signals end-of-stream).</li>
+            <li><code>Close()</code>: ends iteration once all (or required) tuples are returned and calls <code>Close()</code> on its inputs.</li>
+          </ol>
+        </div>
+      </div>
+
+      <p><strong>Limits &amp; Extensions of Iterators:</strong> The iterator concept also applies to <strong>access methods</strong> (e.g., a B+ tree or hash index yielding matching tuples one by one). However, <strong>some physical operators do not lend themselves to the iterator interface</strong>—for instance, operators that must examine input tuples over multiple passes (such as sorting) require a materialized input, meaning <code>Open()</code> does most of the work and pipelining is not supported.</p>
+
+      <!-- Interactive Materialized vs Pipelined Animation -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Comparison: Materialized Evaluation vs. Pipelined Iterators</span>
+          <div class="btn-group">
+            <button class="btn active-tab" id="modeMat" onclick="setPipeMode('mat')">Materialized</button>
+            <button class="btn" id="modePipe" onclick="setPipeMode('pipe')">Pipelined (Iterators)</button>
+            <button class="btn" id="pePrev">← Back</button>
+            <button class="btn primary" id="peNext">Next Step →</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="status-strip">
+            <span>Mode: <strong id="peModeLabel">Materialized Evaluation</strong></span>
+            <span>Step: <strong id="peStepLabel">1 / 4</strong></span>
+            <span>Temp Disk Files Written: <strong id="peDiskFiles">0</strong></span>
+          </div>
+          <svg class="diagram" viewBox="0 0 720 185" id="peSvg" role="img" aria-label="Materialized vs Pipelined execution"></svg>
+          <p id="peExplain" style="margin:8px 0 0; font-size:14px;"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 9 ==================== -->
+    <section class="chapter-sec" id="sec-9">
+      <h2><span class="sec-badge">09</span>Parallel Algorithms for Query Processing</h2>
+      <div class="bridge">
+        <strong>Scaling beyond one processor:</strong> Pipelining removes wasted disk writes on a single machine, but data-intensive workloads eventually outgrow what one processor and disk can handle fast enough. <strong>Parallel database architectures</strong> split data and work across multiple processors and disks to achieve two core goals: <strong>linear speed-up</strong> (a linear reduction in execution time as more processors and disks are added) and <strong>linear scale-up</strong> (constant sustained performance when processors and disks grow proportionally with data size).
+      </div>
+
+      <h3>1. Three Parallel Database Architectures (Slide 18-59)</h3>
+      <div class="stage-box" style="margin-bottom:16px;">
+        <svg class="diagram" viewBox="0 0 750 185" role="img" aria-label="Shared-memory, Shared-disk, and Shared-nothing architectures">
+          <!-- Shared-Memory -->
+          <rect x="8" y="8" width="232" height="168" rx="9" fill="#f0f3f8" stroke="#d8e0ec" stroke-width="1.5"/>
+          <text x="124" y="28" text-anchor="middle" font-size="13" font-weight="800" fill="#1d5fd6">Shared-Memory</text>
+          <rect x="30" y="42" width="44" height="24" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="52" y="58" text-anchor="middle" font-size="11" font-weight="700">P1</text>
+          <rect x="102" y="42" width="44" height="24" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="124" y="58" text-anchor="middle" font-size="11" font-weight="700">P2</text>
+          <rect x="174" y="42" width="44" height="24" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="196" y="58" text-anchor="middle" font-size="11" font-weight="700">P3</text>
+          <line x1="52" y1="66" x2="52" y2="86" stroke="#526075" stroke-width="1.5"/>
+          <line x1="124" y1="66" x2="124" y2="86" stroke="#526075" stroke-width="1.5"/>
+          <line x1="196" y1="66" x2="196" y2="86" stroke="#526075" stroke-width="1.5"/>
+          <line x1="30" y1="86" x2="218" y2="86" stroke="#1d5fd6" stroke-width="3"/>
+          <line x1="124" y1="86" x2="124" y2="104" stroke="#526075" stroke-width="1.5"/>
+          <rect x="44" y="104" width="160" height="26" rx="5" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="1.5"/><text x="124" y="121" text-anchor="middle" font-size="11" font-weight="700">Common Main Memory</text>
+          <line x1="124" y1="130" x2="124" y2="144" stroke="#526075" stroke-width="1.5"/>
+          <rect x="64" y="144" width="120" height="22" rx="5" fill="#ffffff" stroke="#526075" stroke-width="1.5"/><text x="124" y="159" text-anchor="middle" font-size="10.5">Disks</text>
+
+          <!-- Shared-Disk -->
+          <rect x="258" y="8" width="232" height="168" rx="9" fill="#f0f3f8" stroke="#d8e0ec" stroke-width="1.5"/>
+          <text x="374" y="28" text-anchor="middle" font-size="13" font-weight="800" fill="#1d5fd6">Shared-Disk</text>
+          <rect x="278" y="42" width="44" height="22" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="300" y="57" text-anchor="middle" font-size="10.5" font-weight="700">P1</text>
+          <rect x="352" y="42" width="44" height="22" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="374" y="57" text-anchor="middle" font-size="10.5" font-weight="700">P2</text>
+          <rect x="426" y="42" width="44" height="22" rx="4" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.5"/><text x="448" y="57" text-anchor="middle" font-size="10.5" font-weight="700">P3</text>
+          <rect x="278" y="70" width="44" height="22" rx="4" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="1.2"/><text x="300" y="85" text-anchor="middle" font-size="10">M1</text>
+          <rect x="352" y="70" width="44" height="22" rx="4" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="1.2"/><text x="374" y="85" text-anchor="middle" font-size="10">M2</text>
+          <rect x="426" y="70" width="44" height="22" rx="4" fill="#e8f0fe" stroke="#1d5fd6" stroke-width="1.2"/><text x="448" y="85" text-anchor="middle" font-size="10">M3</text>
+          <line x1="300" y1="92" x2="300" y2="112" stroke="#526075" stroke-width="1.5"/>
+          <line x1="374" y1="92" x2="374" y2="112" stroke="#526075" stroke-width="1.5"/>
+          <line x1="448" y1="92" x2="448" y2="112" stroke="#526075" stroke-width="1.5"/>
+          <line x1="278" y1="112" x2="470" y2="112" stroke="#1d5fd6" stroke-width="3"/>
+          <line x1="312" y1="112" x2="312" y2="136" stroke="#526075" stroke-width="1.5"/>
+          <line x1="374" y1="112" x2="374" y2="136" stroke="#526075" stroke-width="1.5"/>
+          <line x1="436" y1="112" x2="436" y2="136" stroke="#526075" stroke-width="1.5"/>
+          <rect x="288" y="136" width="48" height="26" rx="4" fill="#ffffff" stroke="#526075" stroke-width="1.5"/><text x="312" y="153" text-anchor="middle" font-size="10.5">D1</text>
+          <rect x="350" y="136" width="48" height="26" rx="4" fill="#ffffff" stroke="#526075" stroke-width="1.5"/><text x="374" y="153" text-anchor="middle" font-size="10.5">D2</text>
+          <rect x="412" y="136" width="48" height="26" rx="4" fill="#ffffff" stroke="#526075" stroke-width="1.5"/><text x="436" y="153" text-anchor="middle" font-size="10.5">D3</text>
+
+          <!-- Shared-Nothing -->
+          <rect x="508" y="8" width="234" height="168" rx="9" fill="#e6f6f1" stroke="#0d8a6a" stroke-width="2"/>
+          <text x="625" y="28" text-anchor="middle" font-size="13" font-weight="800" fill="#0d8a6a">Shared-Nothing (Most Common)</text>
+          <rect x="524" y="42" width="52" height="72" rx="6" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+          <text x="550" y="59" text-anchor="middle" font-size="10.5" font-weight="700">P1</text>
+          <text x="550" y="78" text-anchor="middle" font-size="10" fill="#526075">M1</text>
+          <text x="550" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#0d8a6a">D1</text>
+
+          <rect x="599" y="42" width="52" height="72" rx="6" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+          <text x="625" y="59" text-anchor="middle" font-size="10.5" font-weight="700">P2</text>
+          <text x="625" y="78" text-anchor="middle" font-size="10" fill="#526075">M2</text>
+          <text x="625" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#0d8a6a">D2</text>
+
+          <rect x="674" y="42" width="52" height="72" rx="6" fill="#ffffff" stroke="#0d8a6a" stroke-width="1.5"/>
+          <text x="700" y="59" text-anchor="middle" font-size="10.5" font-weight="700">P3</text>
+          <text x="700" y="78" text-anchor="middle" font-size="10" fill="#526075">M3</text>
+          <text x="700" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#0d8a6a">D3</text>
+
+          <line x1="550" y1="114" x2="550" y2="140" stroke="#0d8a6a" stroke-width="1.5"/>
+          <line x1="625" y1="114" x2="625" y2="140" stroke="#0d8a6a" stroke-width="1.5"/>
+          <line x1="700" y1="114" x2="700" y2="140" stroke="#0d8a6a" stroke-width="1.5"/>
+          <line x1="530" y1="140" x2="720" y2="140" stroke="#0d8a6a" stroke-width="3"/>
+          <text x="625" y="162" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0d8a6a">Network (Message Passing)</text>
+        </svg>
+      </div>
+      <ul>
+        <li><strong>Shared-memory:</strong> Multiple processors access a common main memory region (suffers from memory contention as processors increase).</li>
+        <li><strong>Shared-disk:</strong> Every processor has its own private memory, but all machines can access all disks (contention for network bandwidth as processors increase).</li>
+        <li><strong>Shared-nothing (most commonly used):</strong> Each processor has its own memory and disk storage, communicating via network messages. Inexpensive to build with commodity hardware, and supports parallelism at three levels: <strong>individual operator parallelism</strong>, <strong>intraquery parallelism</strong>, and <strong>interquery parallelism</strong>.</li>
+      </ul>
+
+      <h3>2. Operator-Level Parallelism &amp; Horizontal Partitioning (Slides 18-61 to 18-64)</h3>
+      <p>Parallel operator algorithms rely on <strong>horizontal partitioning</strong>—distributing a relation's tuples across <em>n</em> disks using one of three schemes:</p>
+      <ul>
+        <li><strong>Round-robin partitioning:</strong> Assigns the <em>i</em>-th tuple to disk <code>i mod n</code> (even balance, no value locality).</li>
+        <li><strong>Range partitioning:</strong> Divides the range of values of a chosen attribute across disks using a range vector (great for range/equality queries, but requires understanding data distribution to avoid skew).</li>
+        <li><strong>Hash partitioning:</strong> Assigns tuple <em>i</em> to disk <code>h(i)</code> using a hashing function <code>h</code> (great for equality and hash joins).</li>
+      </ul>
+
+      <!-- Interactive Partitioning Visualizer -->
+      <div class="widget">
+        <div class="widget-head">
+          <span class="widget-title">Interactive Visualizer: Horizontal Partitioning Across 3 Disks</span>
+          <div class="btn-group">
+            <button class="btn active-tab" onclick="showPart('rr', this)">Round-Robin (i mod 3)</button>
+            <button class="btn" onclick="showPart('range', this)">Range (Age)</button>
+            <button class="btn" onclick="showPart('hash', this)">Hash (Age mod 3)</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <p id="partDesc" style="font-size:13.5px; color:var(--muted); margin-bottom:10px;"></p>
+          <div class="grid-3" id="partDisks"></div>
+        </div>
+      </div>
+
+      <h4>How Each Operator Runs in Parallel</h4>
+      <ul>
+        <li><strong>Sorting:</strong> If data is <strong>range-partitioned</strong> on the sort attribute, sort each partition separately in parallel and concatenate the results (near <em>n</em>-fold speed-up). If partitioned by <strong>round-robin</strong> or <strong>hash</strong>, either (a) repartition using range partitioning on the sort attribute, sort in parallel, and concatenate, or (b) run a parallel version of external sort-merge.</li>
+        <li><strong>Selection:</strong> For an equality condition (<code>A = v</code>) on the range-partitioning attribute <code>A</code>, run selection <strong>only on the single partition</strong> containing <code>v</code>. (For a range condition overlapping several partitions, run only on those partitions; otherwise run in parallel across all processors and merge.)</li>
+        <li><strong>Projection:</strong> <em>Without duplicate elimination</em>, execute in parallel as data is read from each partition. <em>With duplicate elimination</em>, sort tuples (based on the partitioning scheme) and discard duplicates.</li>
+        <li><strong>Parallel Joins:</strong> Divide the join into <em>n</em> smaller joins, execute them in parallel on <em>n</em> processors, and take the union of results, using one of three techniques:
+          <ol>
+            <li><strong>Equality-based partitioned join:</strong> Partition both <code>R</code> and <code>S</code> into <em>n</em> non-overlapping partitions on the join attribute using the <em>same</em> range vector or the <em>same</em> hash function so matching partitions <code>r<sub>i</sub></code> and <code>s<sub>i</sub></code> land on processor <code>P<sub>i</sub></code>. Each <code>P<sub>i</sub></code> runs a local join (sort-merge, nested-loop, or hash join). Severe <em>data skew</em> hurts parallel speed-up.</li>
+            <li><strong>Inequality join with partitioning and replication:</strong> Because inequality predicates (<code>&lt;, &lt;=, &gt;, &gt;=, !=</code>) cannot isolate matches to <code>r<sub>i</sub></code> vs. <code>s<sub>i</sub></code> alone, use either the <em>asymmetric case</em> (partition <code>R</code> into <em>n</em> parts and replicate all of smaller <code>S</code> to every processor <code>P<sub>i</sub></code>) or the <em>symmetric case</em> (partition <code>R</code> into <em>n</em> parts and <code>S</code> into <em>m</em> parts across <code>m × n</code> processors <code>P<sub>i,j</sub></code>, replicating <code>r<sub>i</sub></code> across row <em>i</em> and <code>s<sub>j</sub></code> across column <em>j</em>). Higher cost than pure partitioning.</li>
+            <li><strong>Parallel partitioned hash join</strong> (when <code>r</code> and <code>s</code> are large; assume <code>s</code> is smaller):
+              (1) Hash tuples of <code>s</code> from local disks to the <em>n</em> processors using <code>h<sub>1</sub></code> on the join attribute;
+              (2) At each <code>P<sub>i</sub></code>, partition received <code>s<sub>i</sub></code> into <em>k</em> buckets using a second hash function <code>h<sub>2</sub></code>;
+              (3) Read <code>r</code> tuples from local disks, ship via <code>h<sub>1</sub></code>, and partition received <code>r<sub>i</sub></code> into the <em>k</em> buckets using <code>h<sub>2</sub></code>;
+              (4) Each <code>P<sub>i</sub></code> executes the local hash join on its <em>k</em> buckets, and all processor outputs are unioned.</li>
+          </ol>
+        </li>
+        <li><strong>Aggregation:</strong> Partition on the grouping attribute (range or hash) and compute the aggregate locally at each processor.</li>
+        <li><strong>Set operations (UNION, INTERSECTION, SET DIFFERENCE):</strong> If <code>R</code> and <code>S</code> are partitioned using the <strong>same hash function</strong>, run the operation in parallel at each processor (otherwise redistribute them first with an identical hash function).</li>
+      </ul>
+
+      <h3>3. Intraquery vs. Interquery Parallelism (Slide 18-65)</h3>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Intraquery Parallelism</h4>
+          <p>Parallelizing a <strong>single query</strong> in two ways:</p>
+          <ul>
+            <li>Using a parallel algorithm for each individual operation (with appropriate input partitioning).</li>
+            <li>Executing <strong>independent operations</strong> in the query tree in parallel on separate processors (and using pipelined parallelism where operators do not block by needing all inputs first).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Interquery Parallelism</h4>
+          <p>Executing <strong>multiple queries</strong> in parallel. Its main goal is <strong>scale-up</strong> (higher overall query/transaction throughput).</p>
+          <p><strong>Why it is difficult on shared-disk or shared-nothing architectures:</strong> Locking, logging, concurrency control, and <strong>cache coherency</strong> (ensuring the updating processor holds the latest version of a page) must be coordinated across separate processors—unlike shared-memory systems, which support it more easily.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CHEAT SHEET ==================== -->
+    <section class="chapter-sec" id="sec-cheat">
+      <h2><span class="sec-badge" style="background:var(--accent-2);">★</span>Exam Cheat Sheet</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Topic</th><th>Key Formulas, Rules &amp; Exam Traps</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Query Pipeline</strong></td>
+              <td>SQL → Scan/Parse/Validate → Immediate form (query tree/graph) → Optimizer → Execution plan → Code generator (interpreted / compiled) → Runtime DB processor → Result.</td>
+            </tr>
+            <tr>
+              <td><strong>Unnesting</strong></td>
+              <td><strong>Semi-join (<code>S=</code>)</strong>: <code>EXISTS, IN, ANY</code> — emit <code>T1</code> row on <em>first</em> match.<br><strong>Anti-join (<code>A=</code>)</strong>: <code>NOT EXISTS, NOT IN, ALL</code>, SQL <code>MINUS/EXCEPT</code> — reject <code>T1</code> row on <em>first</em> match; emit only if no match.</td>
+            </tr>
+            <tr>
+              <td><strong>External Merge Sort</strong></td>
+              <td><strong>2-Way (3 buffers, 1-buf Pass 0):</strong> Passes = <code>⌈log<sub>2</sub> N⌉ + 1</code>; Cost = <code>2N(⌈log<sub>2</sub> N⌉ + 1)</code>.<br><strong>General (B buffers):</strong> Pass 0 = <code>⌈N/B⌉</code> runs of <em>B</em> pages; merge <code>B−1</code> runs/pass. Passes = <code>1 + ⌈log<sub>B−1</sub>⌈N/B⌉⌉</code>; Cost = <code>2N × passes</code>.<br><strong>B+ tree sort:</strong> Clustered = always beats external sort (1 fetch/page); Unclustered = ~1 I/O per record (very bad).</td>
+            </tr>
+            <tr>
+              <td><strong>SELECT</strong></td>
+              <td><strong>S1</strong> Linear | <strong>S2</strong> Binary (ordered key, =) | <strong>S3a</strong> Primary idx (=) | <strong>S3b</strong> Hash key (=) | <strong>S4</strong> Primary idx (&gt;,&gt;=,&lt;,&lt;=) | <strong>S5</strong> Clustering idx (non-key =) | <strong>S6</strong> Secondary B+ tree (= or range).<br><strong>AND:</strong> Individual idx (pick lowest selectivity), Composite idx, or Record-pointer intersection.<br><strong>OR:</strong> Needs access path on <em>every</em> predicate to optimize (union); if any 1 lacks a path → linear scan S1.</td>
+            </tr>
+            <tr>
+              <td><strong>JOIN</strong></td>
+              <td><strong>J1</strong> Nested-loop: smaller file in outer loop minimizes reloads: <code>b<sub>outer</sub> + ⌈b<sub>outer</sub>/(n<sub>B</sub>−2)⌉ × b<sub>inner</sub></code>.<br><strong>J2</strong> Index nested-loop: outer loop = smaller file / higher <strong>join selection factor</strong> (OP7: 260 vs 20,000).<br><strong>J3</strong> Sort-merge: single scan if sorted (watch Fig 18.3a many-to-many bug &amp; <code>j ← l</code>!).<br><strong>J4</strong> Partition-hash: hash smaller file first, probe with larger. <em>Cannot be used for non-equi/theta joins!</em></td>
+            </tr>
+            <tr>
+              <td><strong>PROJECT &amp; Set Ops</strong></td>
+              <td>SQL <code>PROJECT</code> skips dup-elim unless <code>DISTINCT</code>. <code>R × S</code> = <code>n×m</code> rows, <code>j+k</code> attrs (avoid!). <code>∪, ∩, −</code> use Sort-Merge or Hashing. Watch <code>R(j)</code> typo in Fig 18.3d (<code>R ∩ S</code>). SQL <code>ALL</code> = multisets (bags).</td>
+            </tr>
+            <tr>
+              <td><strong>Aggregates &amp; Outer Join</strong></td>
+              <td><code>MAX/MIN</code>: B+ tree rightmost/leftmost leaf. <code>AVG/SUM</code>: dense idx (or nondense w/ counts). <code>COUNT(*)</code> whole table: catalog. <code>GROUP BY</code>: sort/hash (or free with clustering idx!).<br><strong>Outer join</strong> = inner join + anti-join; modify join (left relation in outer loop for LEFT OUTER) rather than 4-step temp tables.</td>
+            </tr>
+            <tr>
+              <td><strong>Pipelining &amp; Iterators</strong></td>
+              <td>Materialized = temp disk files. Pipelining = stream tuples, avoids disk I/O + faster first results. Iterator API: <code>Open()</code>, <code>Get_Next()</code>, <code>Close()</code>. Multi-pass operators (like sort) block pipelining.</td>
+            </tr>
+            <tr>
+              <td><strong>Parallelism</strong></td>
+              <td>Shared-memory / Shared-disk / <strong>Shared-nothing</strong> (most common). Goals: linear speed-up &amp; scale-up. Partitioning: Round-robin (<code>i mod n</code>), Range, Hash (<code>h(i)</code>). Joins: Equality-partitioned, Inequality (asymmetric/symmetric replication), Parallel partitioned hash (<code>h<sub>1</sub></code> across nodes, <code>h<sub>2</sub></code> local). Interquery is hard on shared-disk/shared-nothing (cache coherency, locking, logging).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 10 EXAM QUESTIONS ==================== -->
+    <section class="chapter-sec" id="sec-quiz">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; border-bottom:2px solid var(--accent-soft); padding-bottom:10px;">
+        <h2 style="margin:0; border:none; padding:0;"><span class="sec-badge" style="background:var(--warn);">?</span>10 Exam-Style Practice Questions</h2>
+        <div class="btn-group">
+          <button class="btn" onclick="toggleAllAnswers(true)">Reveal All Answers</button>
+          <button class="btn" onclick="toggleAllAnswers(false)">Hide All Answers</button>
+        </div>
+      </div>
+
+      <!-- Q1 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q1.</span><strong>(Trace — External Merge Sort)</strong> A file has <code>N = 200</code> pages and you have <code>B = 5</code> buffer pages available. Trace every pass of the General External Merge Sort (number of runs and run sizes in each pass) and compute the total disk I/O cost in pages.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p>With <code>B = 5</code>, Pass 0 creates runs of 5 pages and each merge pass merges <code>B − 1 = 4</code> runs at a time:</p>
+          <ul>
+            <li><strong>Pass 0:</strong> <code>⌈200 / 5⌉ = 40</code> sorted runs of 5 pages each.</li>
+            <li><strong>Pass 1:</strong> <code>⌈40 / 4⌉ = 10</code> sorted runs of 20 pages each.</li>
+            <li><strong>Pass 2:</strong> <code>⌈10 / 4⌉ = 3</code> sorted runs (two runs of 80 pages, last run of 40 pages).</li>
+            <li><strong>Pass 3:</strong> <code>⌈3 / 4⌉ = 1</code> fully sorted file of 200 pages.</li>
+          </ul>
+          <p><strong>Formula check:</strong> Passes = <code>1 + ⌈log<sub>4</sub> 40⌉ = 1 + 3 = 4</code> passes. <strong>Total Cost</strong> = <code>2 × 200 × 4 = 1,600</code> page I/Os.</p>
+        </div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q2.</span><strong>(Trace — 2-Way External Merge Sort)</strong> Trace the 2-way external merge sort (3 buffers, 1 buffer in Pass 0) on the 5-page input file: <code>[8,3] [5,1] [9,2] [4,7] [6]</code>. Show the runs after each pass and the total I/O cost.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <ul>
+            <li><strong>Pass 0 (1-page runs):</strong> <code>[3,8]</code>, <code>[1,5]</code>, <code>[2,9]</code>, <code>[4,7]</code>, <code>[6]</code></li>
+            <li><strong>Pass 1 (2-page runs):</strong> <code>[1,3 | 5,8]</code>, <code>[2,4 | 7,9]</code>, <code>[6]</code></li>
+            <li><strong>Pass 2 (4-page runs):</strong> <code>[1,2 | 3,4 | 5,7 | 8,9]</code>, <code>[6]</code></li>
+            <li><strong>Pass 3 (final 5-page run):</strong> <code>[1,2 | 3,4 | 5,6 | 7,8 | 9]</code></li>
+          </ul>
+          <p><strong>Passes:</strong> <code>⌈log<sub>2</sub> 5⌉ + 1 = 3 + 1 = 4</code> passes. <strong>Total Cost:</strong> <code>2 × 5 × 4 = 40</code> page I/Os.</p>
+        </div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q3.</span><strong>(Unnesting &amp; Operators)</strong> Why can't a standard inner join always replace an <code>IN</code> or <code>NOT IN</code> nested subquery? Rewrite <code>SELECT Dnumber FROM DEPARTMENT MINUS SELECT Dno FROM EMPLOYEE</code> using the appropriate specialized join operator.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p>An inner join finds <em>all</em> matching pairs: for an <code>IN</code> subquery (like counting departments with high-salary employees), multiple matches duplicate outer rows and inflate counts, whereas a <strong>semi-join (<code>S=</code>)</strong> stops on the first match and emits the outer row once. For <code>NOT IN</code>, an inner join returns matching rows instead of unmatched rows, whereas an <strong>anti-join (<code>A=</code>)</strong> rejects the outer row on the first match and returns it only if no match exists.</p>
+          <p><strong>Rewritten SQL MINUS using Anti-Join:</strong></p>
+<pre><code>SELECT DISTINCT DEPARTMENT.Dnumber
+FROM DEPARTMENT, EMPLOYEE
+WHERE DEPARTMENT.Dnumber A= EMPLOYEE.Dno;</code></pre>
+        </div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q4.</span><strong>(B+ Tree Sorting)</strong> Suppose a table has an existing B+ tree index on the column in an <code>ORDER BY</code> clause. Explain why using the B+ tree is always better than external sorting when the tree is <em>clustered</em>, but can be far worse when it is <em>unclustered</em>.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p>In a <strong>clustered</strong> B+ tree, data records are stored in the same order as the leaf entries ("sequence set"). Under Alternative 1, traversing from root to leftmost leaf and scanning leaves yields the sorted records directly; under Alternative 2, following the leaf pointers fetches <strong>each data page just once</strong>—always cheaper than multi-pass external sorting.</p>
+          <p>In an <strong>unclustered</strong> B+ tree (Alternative 2), each leaf entry holds an <code>rid</code> pointing to a physically scattered data page. Reading records in sorted leaf order jumps randomly across disk pages, causing in general <strong>one disk I/O per data record</strong>, which is usually far slower than external merge sort.</p>
+        </div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q5.</span><strong>(SELECT Optimization)</strong> Compare how the optimizer handles <code>σ<sub>Dno=5 AND Salary&gt;30000 AND Sex='F'</sub>(EMPLOYEE)</code> versus <code>σ<sub>Dno=5 OR Salary&gt;30000 OR Sex='F'</sub>(EMPLOYEE)</code> if indexes exist on <code>Dno</code> and <code>Salary</code>, but <strong>no index exists on <code>Sex</code></strong>.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <ul>
+            <li><strong>Conjunctive (AND):</strong> The optimizer can still use an index! It can use an individual index on whichever of <code>Dno=5</code> or <code>Salary&gt;30000</code> has the smaller estimated <strong>selectivity</strong> (from the DBMS catalog), or intersect record pointers from both secondary indexes (if they store record pointers), and then test the remaining condition(s)—including <code>Sex='F'</code>—on the retrieved records in memory.</li>
+            <li><strong>Disjunctive (OR):</strong> Because the result is the <em>union</em> of all three conditions and <code>Sex='F'</code> has <strong>no access path</strong>, the DBMS cannot skip any record and is forced to use <strong>brute-force linear search (S1)</strong> on the entire file.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q6 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q6.</span><strong>(Trace — Sort-Merge Set Difference)</strong> Trace Algorithm 18.3(e) (<code>T ← R − S</code>) step by step on sorted sets <code>R = [10, 20, 30, 40]</code> and <code>S = [5, 20, 35]</code>. Show <code>i</code>, <code>j</code>, the comparison, and output <code>T</code> at each step.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <ol>
+            <li><code>i=1 (10), j=1 (5)</code>: <code>10 &gt; 5</code> → advance <code>j ← 2</code>.</li>
+            <li><code>i=1 (10), j=2 (20)</code>: <code>10 &lt; 20</code> → emit <strong>10</strong> to <code>T</code>, advance <code>i ← 2</code>.</li>
+            <li><code>i=2 (20), j=2 (20)</code>: <code>20 = 20</code> → match, skip both: <code>i ← 3, j ← 3</code>.</li>
+            <li><code>i=3 (30), j=3 (35)</code>: <code>30 &lt; 35</code> → emit <strong>30</strong> to <code>T</code>, advance <code>i ← 4</code>.</li>
+            <li><code>i=4 (40), j=3 (35)</code>: <code>40 &gt; 35</code> → advance <code>j ← 4</code> (loop ends since <code>j &gt; m = 3</code>).</li>
+            <li><strong>Tail step:</strong> Since <code>i = 4 &lt;= 4</code>, append remaining <code>R(4) = 40</code> to <code>T</code>.</li>
+          </ol>
+          <p><strong>Final Output:</strong> <code>T = [10, 30, 40]</code>.</p>
+        </div>
+      </div>
+
+      <!-- Q7 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q7.</span><strong>(Join Cost &amp; Selection Factor)</strong> For <code>DEPARTMENT ⋈<sub>Mgr_ssn=Ssn</sub> EMPLOYEE</code> with <code>b<sub>D</sub>=10, r<sub>D</sub>=50, b<sub>E</sub>=2000, r<sub>E</sub>=6000</code>, and secondary indexes having <code>x<sub>Mgr_ssn</sub>=2</code> and <code>x<sub>Ssn</sub>=4</code>: (a) Compute the J2 block accesses for both outer-loop choices. (b) Explain the difference using the join selection factor. (c) If instead we run J1 with <code>n<sub>B</sub> = 7</code> buffers, which file belongs in the outer loop and why?</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p><strong>(a) J2 Costs:</strong></p>
+          <ul>
+            <li><code>EMPLOYEE</code> outer: <code>2000 + 6000 × (2 + 1) = 20,000</code> block accesses.</li>
+            <li><code>DEPARTMENT</code> outer: <code>10 + 50 × (4 + 1) = 260</code> block accesses.</li>
+          </ul>
+          <p><strong>(b) Join selection factor:</strong> Every department joins with 1 manager (<code>50/50 = 1.0</code>), whereas only 50 of 6,000 employees manage a department (<code>50/6000 ≈ 0.008</code>). Putting <code>EMPLOYEE</code> outer wastes 5,950 failed index lookups.</p>
+          <p><strong>(c) J1 with <code>n<sub>B</sub> = 7</code>:</strong> Put <code>DEPARTMENT</code> (fewer blocks) in the outer loop. Keeping 1 inner buffer and 1 output buffer leaves <code>n<sub>B</sub> − 2 = 5</code> outer buffers. With <code>DEPARTMENT</code> outer: <code>10 + ⌈10/5⌉ × 2000 = 4,010</code> reads, vs. <code>EMPLOYEE</code> outer: <code>2000 + ⌈2000/5⌉ × 10 = 6,000</code> reads.</p>
+        </div>
+      </div>
+
+      <!-- Q8 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q8.</span><strong>(Aggregates &amp; Outer/Theta Joins)</strong> (a) How can <code>SELECT Dno, AVG(Salary) FROM EMPLOYEE GROUP BY Dno</code> be accelerated if a <em>clustering index</em> exists on <code>Dno</code>? (b) Why can't a hash-based join execute a non-equi-join (theta join)? (c) How does a modified nested-loop join compute <code>R LEFT OUTER JOIN S</code>?</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <ul>
+            <li><strong>(a) Clustering index on <code>Dno</code>:</strong> The tuples are already physically partitioned/grouped by <code>Dno</code>, so the DBMS skips the sorting or hashing phase and directly computes <code>AVG(Salary)</code> on each group.</li>
+            <li><strong>(b) Non-equi-join &amp; hashing:</strong> Hash joins rely on identical join keys hashing to the same bucket. Inequality predicates (<code>&lt;, &lt;=, &gt;, &gt;=, !=</code>) match keys that do not share the same hash bucket, so hash-based algorithms cannot be used.</li>
+            <li><strong>(c) Modified nested-loop for LEFT OUTER JOIN:</strong> Place the left relation <code>R</code> in the outer loop so every tuple of <code>R</code> is visited. Emit joined tuples for all matches in <code>S</code>; if an <code>R</code> tuple finds no match in <code>S</code>, still emit it padded with <code>NULL</code> values for <code>S</code>'s attributes.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q9 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q9.</span><strong>(Pipelining &amp; Iterators)</strong> Contrast <em>materialized evaluation</em> with <em>pipelined evaluation</em>. List the three methods of the iterator interface, explain what each does, and explain why some physical operators cannot fully support pipelining.</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p><strong>Materialized evaluation</strong> executes one operator at a time, writing each temporary result to disk and passing it to the next operator. <strong>Pipelined evaluation</strong> streams tuples directly from one operator to the next as they are produced, avoiding temporary disk I/O and starting to produce final results much sooner.</p>
+          <p><strong>Iterator methods:</strong> (1) <code>Open()</code> initializes buffers, data structures, and parameters, and calls <code>Open()</code> on child inputs; (2) <code>Get_Next()</code> pulls tuples via child <code>Get_Next()</code> calls, performs the operator logic, updates state, and returns the next output tuple (or end-of-stream marker); (3) <code>Close()</code> ends iteration and calls <code>Close()</code> on child inputs.</p>
+          <p><strong>Limitation:</strong> Operators that must examine input tuples over multiple passes (such as sorting) must receive a materialized input; <code>Open()</code> ends up doing most of the work and tuples cannot stream through without blocking.</p>
+        </div>
+      </div>
+
+      <!-- Q10 -->
+      <div class="q-card">
+        <div class="q-head">
+          <div><span class="q-num">Q10.</span><strong>(Parallel Query Processing)</strong> (a) Distinguish <em>linear speed-up</em> from <em>linear scale-up</em>. (b) Suppose <code>R</code> and <code>S</code> are large tables in a shared-nothing database. State the 4 steps of the <em>parallel partitioned hash join</em>. (c) Why is <em>interquery parallelism</em> difficult to achieve on shared-disk and shared-nothing architectures?</div>
+          <button class="btn" onclick="toggleAns(this)">Show Answer</button>
+        </div>
+        <div class="q-ans">
+          <p><strong>(a)</strong> <strong>Linear speed-up</strong> is a linear reduction in execution time for a fixed workload as processors and disks are added. <strong>Linear scale-up</strong> maintains constant performance when processors and disks are increased proportionally to data size.</p>
+          <p><strong>(b) Parallel partitioned hash join (assume <code>s</code> is smaller):</strong> (1) Hash local <code>s</code> tuples to the <em>n</em> processors using <code>h<sub>1</sub></code> on the join attribute; (2) at each processor <code>P<sub>i</sub></code>, partition received <code>s<sub>i</sub></code> tuples into <em>k</em> buckets using a second hash function <code>h<sub>2</sub></code>; (3) read local <code>r</code> tuples, map to processors via <code>h<sub>1</sub></code>, and partition received <code>r<sub>i</sub></code> into the <em>k</em> buckets via <code>h<sub>2</sub></code>; (4) each <code>P<sub>i</sub></code> executes the local hash join on its <em>k</em> buckets, and all outputs are unioned.</p>
+          <p><strong>(c)</strong> Because processors do not share a single main memory, coordinating locking, logging, concurrency control, and <strong>cache coherency</strong> (guaranteeing an updating processor has the latest page version) across nodes is difficult.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ===== Theme & Mobile Menu =====
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  themeToggle.textContent = dark ? 'Dark' : 'Light';
+});
+
+const sidebar = document.getElementById('sidebar');
+document.getElementById('menuToggle').addEventListener('click', () => {
+  sidebar.classList.toggle('open');
+});
+document.querySelectorAll('#toc a').forEach(a => {
+  a.addEventListener('click', () => sidebar.classList.remove('open'));
+});
+
+// ===== Scroll Progress & Scrollspy =====
+const sections = Array.from(document.querySelectorAll('section.chapter-sec'));
+const navLinks = Array.from(document.querySelectorAll('#toc a'));
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('progress-bar').style.width = (docH > 0 ? (scrollTop / docH) * 100 : 0) + '%';
+  let current = sections[0].id;
+  for (const s of sections) {
+    if (s.offsetTop - 120 <= scrollTop) current = s.id;
+  }
+  navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
+});
+
+// ===== Widget 1: Pipeline Diagram =====
+const pipeStages = [
+  ['High-Level Query (SQL)', 'Declarative query stating WHAT data is needed.', 'Passed as text to the scanner, parser, and validator.'],
+  ['Scanning, Parsing, and Validating', 'Tokenizes SQL, checks grammar, validates schema names.', 'Produces the immediate form (query tree or query graph).'],
+  ['Query Optimizer', 'Evaluates candidate execution strategies for each block.', 'Outputs a reasonably efficient Execution Plan.'],
+  ['Query Code Generator', 'Translates the execution plan into executable code.', 'Runs directly (interpreted) or stored for reuse (compiled).'],
+  ['Runtime Database Processor', 'Executes the generated query code on database files.', 'Produces the final Query Result (or runtime error).']
+];
+function selectPipe(idx) {
+  document.getElementById('pipeLabel').textContent = 'Stage selected: ' + pipeStages[idx][0];
+  document.getElementById('pipeDesc1').textContent = pipeStages[idx][1];
+  document.getElementById('pipeDesc2').textContent = pipeStages[idx][2];
+}
+
+// ===== Widget 2: Two-Way External Merge Sort Animator =====
+const twSteps = [
+  {
+    stage: 'Input File (Unsorted)',
+    runsLabel: '7 unsorted pages',
+    io: '0 pages',
+    bufs: [
+      { label: 'INPUT 1', val: 'Idle', dim: true },
+      { label: 'INPUT 2', val: 'Idle', dim: true },
+      { label: 'OUTPUT', val: 'Idle', dim: true }
+    ],
+    runs: [
+      ['3, 4'], ['6, 2'], ['9, 4'], ['8, 7'], ['5, 6'], ['3, 1'], ['2']
+    ],
+    explain: 'Initial unsorted file on disk has N = 7 pages. We have 3 main-memory buffer pages available.'
+  },
+  {
+    stage: 'Pass 0 (1-Page Runs)',
+    runsLabel: '7 sorted runs (1 page each)',
+    io: '14 pages (7 read + 7 write)',
+    bufs: [
+      { label: 'BUFFER 1 (Active)', val: 'Read 1 page → Sort → Write', dim: false },
+      { label: 'INPUT 2', val: 'Unused in Pass 0', dim: true },
+      { label: 'OUTPUT', val: 'Unused in Pass 0', dim: true }
+    ],
+    runs: [
+      ['3, 4'], ['2, 6'], ['4, 9'], ['7, 8'], ['5, 6'], ['1, 3'], ['2']
+    ],
+    explain: 'Pass 0 reads each page into 1 buffer, sorts its records internally (e.g., [6,2] → [2,6]), and writes it back to disk. Cost so far: 2 × 7 = 14 I/Os.'
+  },
+  {
+    stage: 'Pass 1 (2-Page Runs)',
+    runsLabel: '4 sorted runs (up to 2 pages)',
+    io: '28 pages (+14 this pass)',
+    bufs: [
+      { label: 'INPUT 1', val: '1 page of Run A', dim: false },
+      { label: 'INPUT 2', val: '1 page of Run B', dim: false },
+      { label: 'OUTPUT', val: 'Merged sorted pages → Disk', dim: false }
+    ],
+    runs: [
+      ['2, 3', '4, 6'],
+      ['4, 7', '8, 9'],
+      ['1, 3', '5, 6'],
+      ['2']
+    ],
+    explain: 'Pass 1 merges adjacent pairs of 1-page runs using all 3 buffers: [3,4]+[2,6] → [2,3 | 4,6]; [4,9]+[7,8] → [4,7 | 8,9]; [5,6]+[1,3] → [1,3 | 5,6]; [2] carries over.'
+  },
+  {
+    stage: 'Pass 2 (4-Page Runs)',
+    runsLabel: '2 sorted runs (4 pages & 3 pages)',
+    io: '42 pages (+14 this pass)',
+    bufs: [
+      { label: 'INPUT 1', val: 'Reads 2-page Run A', dim: false },
+      { label: 'INPUT 2', val: 'Reads 2-page Run B', dim: false },
+      { label: 'OUTPUT', val: 'Writes 4-page merged run', dim: false }
+    ],
+    runs: [
+      ['2, 3', '4, 4', '6, 7', '8, 9'],
+      ['1, 2', '3, 5', '6']
+    ],
+    explain: 'Pass 2 merges pairs of 2-page runs into 4-page runs: first two merge into [2,3 | 4,4 | 6,7 | 8,9], and the last two merge into [1,2 | 3,5 | 6].'
+  },
+  {
+    stage: 'Pass 3 (Final Sorted File)',
+    runsLabel: '1 sorted run (7 pages)',
+    io: '56 pages (2 × 7 × 4)',
+    bufs: [
+      { label: 'INPUT 1', val: 'Reads 4-page Run 1', dim: false },
+      { label: 'INPUT 2', val: 'Reads 3-page Run 2', dim: false },
+      { label: 'OUTPUT', val: 'Final sorted file → Disk', dim: false }
+    ],
+    runs: [
+      ['1, 2', '2, 3', '3, 4', '4, 5', '6, 6', '7, 8', '9']
+    ],
+    explain: 'Pass 3 merges the final 2 runs into 1 fully sorted 7-page file! Total passes = ⌈log₂ 7⌉ + 1 = 4; total I/O = 2 × 7 × 4 = 56 page accesses.'
+  }
+];
+
+let twIdx = 0;
+function renderTW() {
+  const s = twSteps[twIdx];
+  document.getElementById('twStage').textContent = s.stage;
+  document.getElementById('twRunsCount').textContent = s.runsLabel;
+  document.getElementById('twIO').textContent = s.io;
+  document.getElementById('twExplain').textContent = s.explain;
+
+  const ids = ['twB1', 'twB2', 'twBOut'];
+  s.bufs.forEach((b, i) => {
+    const el = document.getElementById(ids[i]);
+    el.classList.toggle('dim', b.dim);
+    el.innerHTML = '<strong>' + b.label + '</strong><br><span>' + b.val + '</span>';
+  });
+
+  const container = document.getElementById('twRuns');
+  container.innerHTML = s.runs.map((run, rIdx) => {
+    const chips = run.map(p => '<span class="page-chip">' + p + '</span>').join('');
+    return '<div class="run-card' + (twIdx === twSteps.length - 1 ? ' highlight' : '') + '">' +
+           '<div class="run-label">' + (twIdx === 0 ? 'Page ' + (rIdx + 1) : 'Run ' + (rIdx + 1)) + '</div>' +
+           chips + '</div>';
+  }).join('');
+
+  document.getElementById('twPrev').disabled = twIdx === 0;
+  document.getElementById('twNext').disabled = twIdx === twSteps.length - 1;
+}
+document.getElementById('twPrev').addEventListener('click', () => { if (twIdx > 0) { twIdx--; renderTW(); } });
+document.getElementById('twNext').addEventListener('click', () => { if (twIdx < twSteps.length - 1) { twIdx++; renderTW(); } });
+document.getElementById('twReset').addEventListener('click', () => { twIdx = 0; renderTW(); });
+renderTW();
+
+// ===== Widget 3: General External Merge Sort Calculator & Table =====
+const tableNs = [100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000];
+const tableBs = [3, 5, 9, 17, 129, 257];
+
+function calcPasses(N, B) {
+  const runs0 = Math.ceil(N / B);
+  if (runs0 <= 1) return 1;
+  return 1 + Math.ceil(Math.log(runs0) / Math.log(B - 1));
+}
+
+function renderGeneralSort(N, B) {
+  N = Math.max(1, Math.floor(Number(N) || 1));
+  B = Math.max(3, Math.floor(Number(B) || 3));
+  document.getElementById('genN').value = N;
+  document.getElementById('genB').value = B;
+
+  const passes = calcPasses(N, B);
+  const cost = 2 * N * passes;
+  const fanIn = B - 1;
+  let runs = Math.ceil(N / B);
+  let runSize = B;
+  let rowsHtml = '';
+
+  const last0 = N - (runs - 1) * runSize;
+  rowsHtml += '<li><strong>Pass 0:</strong> <code>⌈' + N.toLocaleString() + ' / ' + B + '⌉ = ' + runs.toLocaleString() +
+    '</code> sorted run' + (runs > 1 ? 's' : '') + ' of ' + Math.min(N, runSize).toLocaleString() + ' pages each' +
+    (runs > 1 && last0 < runSize ? ' (last run is only ' + last0.toLocaleString() + ' pages)' : '') + '</li>';
+
+  let passNum = 1;
+  while (runs > 1) {
+    const nextRuns = Math.ceil(runs / fanIn);
+    runSize = runSize * fanIn;
+    if (nextRuns === 1) {
+      rowsHtml += '<li><strong>Pass ' + passNum + ':</strong> <strong>1 sorted file of ' + N.toLocaleString() + ' pages</strong></li>';
+    } else {
+      const lastSize = N - (nextRuns - 1) * runSize;
+      rowsHtml += '<li><strong>Pass ' + passNum + ':</strong> <code>⌈' + runs.toLocaleString() + ' / ' + fanIn + '⌉ = ' +
+        nextRuns.toLocaleString() + '</code> sorted runs of ' + runSize.toLocaleString() + ' pages each' +
+        (lastSize < runSize ? ' (last run is only ' + lastSize.toLocaleString() + ' pages)' : '') + '</li>';
+    }
+    runs = nextRuns;
+    passNum++;
+  }
+
+  document.getElementById('genOutput').innerHTML =
+    '<div class="status-strip">' +
+    '<span>Passes: <strong>' + passes + '</strong></span>' +
+    '<span>Merge Fan-In (B−1): <strong>' + fanIn + '-way</strong></span>' +
+    '<span>Total Disk I/O Cost: <strong>' + cost.toLocaleString() + ' pages</strong></span>' +
+    '</div><ul style="margin:6px 0 0; font-size:14px;">' + rowsHtml + '</ul>';
+
+  document.querySelectorAll('#passTable td.num-cell').forEach(td => {
+    td.classList.toggle('selected', Number(td.dataset.n) === N && Number(td.dataset.b) === B);
+  });
+}
+
+(function buildPassTable() {
+  const tbody = document.querySelector('#passTable tbody');
+  tableNs.forEach(N => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('td');
+    th.innerHTML = '<strong>' + N.toLocaleString() + '</strong>';
+    tr.appendChild(th);
+    tableBs.forEach(B => {
+      const td = document.createElement('td');
+      td.className = 'num-cell';
+      td.dataset.n = N;
+      td.dataset.b = B;
+      td.textContent = calcPasses(N, B);
+      td.addEventListener('click', () => renderGeneralSort(N, B));
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+})();
+
+document.getElementById('genCalc').addEventListener('click', () => {
+  renderGeneralSort(document.getElementById('genN').value, document.getElementById('genB').value);
+});
+document.getElementById('genReset108').addEventListener('click', () => renderGeneralSort(108, 5));
+renderGeneralSort(108, 5);
+
+// ===== Widget 5: J1 Outer/Inner Swap Calculator =====
+let j1DeptOuter = true;
+function renderJ1() {
+  const nB = Math.max(3, Math.floor(Number(document.getElementById('j1NB').value) || 7));
+  document.getElementById('j1NB').value = nB;
+  const avail = nB - 2;
+  const bD = 10, bE = 2000;
+  const outerName = j1DeptOuter ? 'DEPARTMENT' : 'EMPLOYEE';
+  const innerName = j1DeptOuter ? 'EMPLOYEE' : 'DEPARTMENT';
+  const bOut = j1DeptOuter ? bD : bE;
+  const bIn = j1DeptOuter ? bE : bD;
+  const chunks = Math.ceil(bOut / avail);
+  const total = bOut + chunks * bIn;
+  const otherChunks = Math.ceil(bIn / avail);
+  const otherTotal = bIn + otherChunks * bOut;
+
+  document.getElementById('j1Result').innerHTML =
+    '<div class="grid-2" style="margin:6px 0 0;">' +
+      '<div class="card" style="border-color:' + (total <= otherTotal ? 'var(--accent-2)' : 'var(--danger)') + ';">' +
+        '<h4>Current: ' + outerName + ' (Outer) ⋈ ' + innerName + ' (Inner)</h4>' +
+        '<p style="font-size:13.5px;">Outer buffers available: <code>n<sub>B</sub> − 2 = ' + avail + '</code> blocks</p>' +
+        '<p style="font-size:13.5px;">Outer chunks loaded: <code>⌈' + bOut + ' / ' + avail + '⌉ = ' + chunks + '</code></p>' +
+        '<p style="font-size:14px; margin-bottom:0;"><strong>Total Reads:</strong> <code>' + bOut + ' + (' + chunks + ' × ' + bIn + ')</code> = <strong>' + total.toLocaleString() + ' blocks</strong></p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<h4>Alternative: ' + innerName + ' (Outer) ⋈ ' + outerName + ' (Inner)</h4>' +
+        '<p style="font-size:13.5px;">Outer chunks loaded: <code>⌈' + bIn + ' / ' + avail + '⌉ = ' + otherChunks + '</code></p>' +
+        '<p style="font-size:14px; margin-bottom:0;"><strong>Total Reads:</strong> <code>' + bIn + ' + (' + otherChunks + ' × ' + bOut + ')</code> = <strong>' + otherTotal.toLocaleString() + ' blocks</strong></p>' +
+        '<p style="font-size:13px; color:var(--muted); margin:6px 0 0;">' + (total < otherTotal ? 'Current choice saves ' + (otherTotal - total).toLocaleString() + ' block reads!' : 'Swapping saves ' + (total - otherTotal).toLocaleString() + ' block reads!') + '</p>' +
+      '</div>' +
+    '</div>';
+}
+document.getElementById('j1Swap').addEventListener('click', () => { j1DeptOuter = !j1DeptOuter; renderJ1(); });
+document.getElementById('j1NB').addEventListener('input', renderJ1);
+renderJ1();
+
+// ===== Widget 6: Sort-Merge Join & Set Operations Step-Through Tracer =====
+const smData = {
+  join: {
+    R: ['r1 (A=2)', 'r2 (A=5)', 'r3 (A=5)', 'r4 (A=8)'],
+    S: ['s1 (B=1)', 's2 (B=5)', 's3 (B=5)', 's4 (B=9)'],
+    steps: [
+      { i:1, j:1, out:[], msg:'Start: both R and S are sorted on join attributes A and B. Set i = 1, j = 1.' },
+      { i:1, j:2, out:[], msg:'Compare R(1)=2 vs S(1)=1: R(i) > S(j), so advance j ← 2.' },
+      { i:2, j:2, out:[], msg:'Compare R(1)=2 vs S(2)=5: R(i) < S(j), so advance i ← 2.' },
+      { i:2, j:2, out:['<r2, s2>'], msg:'Compare R(2)=5 vs S(2)=5: EQUAL! Emit <r2, s2> to T.' },
+      { i:2, j:2, out:['<r2, s2>', '<r2, s3>'], msg:'l-loop checks other S tuples matching R(2)=5: S(3)=5 matches → emit <r2, s3>, l advances to 4.' },
+      { i:2, j:2, out:['<r2, s2>', '<r2, s3>', '<r3, s2>'], msg:'k-loop checks other R tuples matching S(2)=5: R(3)=5 matches → emit <r3, s2>, k advances to 4.' },
+      { i:4, j:4, out:['<r2, s2>', '<r2, s3>', '<r3, s2>'], msg:'Slide/Book sets i ← k (4), j ← l (4). ⚠ BUG EXPOSED: <r3, s3> was skipped! A correct many-to-many merge must emit all pairs in the matching group.' },
+      { i:5, j:4, out:['<r2, s2>', '<r2, s3>', '<r3, s2>'], msg:'Compare R(4)=8 vs S(4)=9: R(i) < S(j), so advance i ← 5. Loop ends (i > n).' }
+    ]
+  },
+  union: {
+    R: ['10', '20', '40'],
+    S: ['15', '20', '30', '50'],
+    steps: [
+      { i:1, j:1, out:[], msg:'Start T ← R ∪ S: both sorted on unique sort attributes. Set i = 1, j = 1.' },
+      { i:2, j:1, out:['10'], msg:'R(1)=10 < S(1)=15 → emit R(1)=10 to T, advance i ← 2.' },
+      { i:2, j:2, out:['10', '15'], msg:'R(2)=20 > S(1)=15 → emit S(1)=15 to T, advance j ← 2.' },
+      { i:2, j:3, out:['10', '15'], msg:'R(2)=20 = S(2)=20 → duplicate! Skip one by setting j ← 3 (R(2) stays to be emitted next).' },
+      { i:3, j:3, out:['10', '15', '20'], msg:'R(2)=20 < S(3)=30 → emit R(2)=20 to T, advance i ← 3.' },
+      { i:3, j:4, out:['10', '15', '20', '30'], msg:'R(3)=40 > S(3)=30 → emit S(3)=30 to T, advance j ← 4.' },
+      { i:4, j:4, out:['10', '15', '20', '30', '40'], msg:'R(3)=40 < S(4)=50 → emit R(3)=40 to T, advance i ← 4 (main loop ends).' },
+      { i:4, j:5, out:['10', '15', '20', '30', '40', '50'], msg:'Tail step: j <= m, so append remaining S(4)=50 to T. Done!' }
+    ]
+  },
+  intersect: {
+    R: ['10', '20', '40'],
+    S: ['15', '20', '40', '50'],
+    steps: [
+      { i:1, j:1, out:[], msg:'Start T ← R ∩ S: both sorted on unique sort attributes. Set i = 1, j = 1.' },
+      { i:2, j:1, out:[], msg:'R(1)=10 < S(1)=15 → not a match; advance i ← 2 without emitting.' },
+      { i:2, j:2, out:[], msg:'R(2)=20 > S(1)=15 → not a match; advance j ← 2 without emitting.' },
+      { i:3, j:3, out:['20'], msg:'R(2)=20 = S(2)=20 → MATCH! Emit R(2)=20 to T (slide/book typo says R(j)), advance i ← 3, j ← 3.' },
+      { i:4, j:4, out:['20', '40'], msg:'R(3)=40 = S(3)=40 → MATCH! Emit R(3)=40 to T, advance i ← 4, j ← 4. Loop ends (i > n). Done!' }
+    ]
+  },
+  diff: {
+    R: ['10', '20', '30', '40'],
+    S: ['5', '20', '35'],
+    steps: [
+      { i:1, j:1, out:[], msg:'Start T ← R − S: both sorted on unique sort attributes. Set i = 1, j = 1.' },
+      { i:1, j:2, out:[], msg:'R(1)=10 > S(1)=5 → advance j ← 2.' },
+      { i:2, j:2, out:['10'], msg:'R(1)=10 < S(2)=20 → R(1) has no match in S, so emit 10 to T and advance i ← 2.' },
+      { i:3, j:3, out:['10'], msg:'R(2)=20 = S(2)=20 → match found in S, so skip both: set i ← 3, j ← 3.' },
+      { i:4, j:3, out:['10', '30'], msg:'R(3)=30 < S(3)=35 → R(3) has no match in S, so emit 30 to T and advance i ← 4.' },
+      { i:4, j:4, out:['10', '30'], msg:'R(4)=40 > S(3)=35 → advance j ← 4. Main loop ends (j > m).' },
+      { i:5, j:4, out:['10', '30', '40'], msg:'Tail step: i <= n, so append remaining tuple R(4)=40 to T. Done!' }
+    ]
+  }
+};
+
+let smMode = 'join';
+let smIdx = 0;
+
+function renderSM() {
+  const data = smData[smMode];
+  const st = data.steps[smIdx];
+  document.getElementById('smStepNum').textContent = smIdx + ' / ' + (data.steps.length - 1);
+  document.getElementById('smPtrs').textContent = 'i = ' + st.i + ', j = ' + st.j;
+  document.getElementById('smExplain').textContent = st.msg;
+
+  document.getElementById('smListR').innerHTML = data.R.map((val, idx) => {
+    const pos = idx + 1;
+    const cls = pos === st.i ? 'ptr' : (pos < st.i ? 'done' : '');
+    return '<div class="tuple-item ' + cls + '"><span>R(' + pos + ') = ' + val + '</span><span>' + (pos === st.i ? '← i' : '') + '</span></div>';
+  }).join('');
+
+  document.getElementById('smListS').innerHTML = data.S.map((val, idx) => {
+    const pos = idx + 1;
+    const cls = pos === st.j ? 'ptr' : (pos < st.j ? 'done' : '');
+    return '<div class="tuple-item ' + cls + '"><span>S(' + pos + ') = ' + val + '</span><span>' + (pos === st.j ? '← j' : '') + '</span></div>';
+  }).join('');
+
+  document.getElementById('smListT').innerHTML = st.out.length
+    ? st.out.map((val, idx) => '<div class="tuple-item emitted"><span>T(' + (idx + 1) + ')</span><span>' + val + '</span></div>').join('')
+    : '<div class="tuple-item done"><span>(empty)</span><span></span></div>';
+
+  document.getElementById('smPrev').disabled = smIdx === 0;
+  document.getElementById('smNext').disabled = smIdx === data.steps.length - 1;
+}
+
+function setSmMode(mode, btn) {
+  smMode = mode;
+  smIdx = 0;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active-tab'));
+    btn.classList.add('active-tab');
+  }
+  renderSM();
+}
+
+document.getElementById('smPrev').addEventListener('click', () => { if (smIdx > 0) { smIdx--; renderSM(); } });
+document.getElementById('smNext').addEventListener('click', () => {
+  if (smIdx < smData[smMode].steps.length - 1) { smIdx++; renderSM(); }
+});
+document.getElementById('smReset').addEventListener('click', () => { smIdx = 0; renderSM(); });
+renderSM();
+
+// ===== Widget 8: Materialized Evaluation vs. Pipelined Iterators =====
+const peData = {
+  mat: {
+    label: 'Materialized Evaluation',
+    steps: [
+      {
+        disk: 1,
+        active: 'selE',
+        files: [1],
+        explain: 'Step 1: Execute SELECT on EMPLOYEE completely and write the entire intermediate result to Temp File 1 on disk.'
+      },
+      {
+        disk: 2,
+        active: 'selD',
+        files: [1, 2],
+        explain: 'Step 2: Execute SELECT on DEPARTMENT completely and write its entire intermediate result to Temp File 2 on disk.'
+      },
+      {
+        disk: 3,
+        active: 'join',
+        files: [1, 2, 3],
+        explain: 'Step 3: Read Temp File 1 and Temp File 2 back from disk to execute JOIN, then write the full joined result to Temp File 3 on disk.'
+      },
+      {
+        disk: 3,
+        active: 'proj',
+        files: [1, 2, 3],
+        explain: 'Step 4: Read Temp File 3 back from disk to execute PROJECT and produce the final result. Overhead: 3 temporary disk files written and re-read before the first final tuple appears!'
+      }
+    ]
+  },
+  pipe: {
+    label: 'Pipelined Evaluation (Iterators)',
+    steps: [
+      {
+        disk: 0,
+        active: 'open',
+        files: [],
+        explain: 'Step 1 — Open(): Top iterator PROJECT.Open() cascades Open() down to JOIN, SELECT(E), and SELECT(D), allocating in-memory buffers. No temp disk files created.'
+      },
+      {
+        disk: 0,
+        active: 'stream1',
+        files: [],
+        explain: 'Step 2 — First Get_Next(): PROJECT pulls from JOIN, which pulls qualifying tuples from SELECT(E) and SELECT(D) in a memory stream. The first final output tuple is produced immediately!'
+      },
+      {
+        disk: 0,
+        active: 'stream2',
+        files: [],
+        explain: 'Step 3 — Streaming Get_Next(): Remaining tuples continue flowing tuple-by-tuple through SELECT → JOIN → PROJECT in memory while earlier results are already being returned.'
+      },
+      {
+        disk: 0,
+        active: 'close',
+        files: [],
+        explain: 'Step 4 — Close(): End-of-stream reached. PROJECT.Close() cascades Close() down to child iterators to release buffers. Total temp disk files written: 0!'
+      }
+    ]
+  }
+};
+
+let peMode = 'mat';
+let peIdx = 0;
+
+function renderPE() {
+  const modeObj = peData[peMode];
+  const st = modeObj.steps[peIdx];
+  document.getElementById('peModeLabel').textContent = modeObj.label;
+  document.getElementById('peStepLabel').textContent = (peIdx + 1) + ' / ' + modeObj.steps.length;
+  document.getElementById('peDiskFiles').textContent = st.disk;
+  document.getElementById('peExplain').textContent = st.explain;
+  document.getElementById('pePrev').disabled = peIdx === 0;
+  document.getElementById('peNext').disabled = peIdx === modeObj.steps.length - 1;
+
+  const isMat = peMode === 'mat';
+  const hi = (key) => {
+    if (!isMat) {
+      if (st.active === 'open') return '#e8f0fe';
+      if (st.active === 'stream1' || st.active === 'stream2') return '#e6f6f1';
+      return '#f0f3f8';
+    }
+    return st.active === key ? '#fef3c7' : '#ffffff';
+  };
+  const strokeFor = (key) => {
+    if (!isMat) return st.active === 'close' ? '#526075' : '#0d8a6a';
+    return st.active === key ? '#d97706' : '#1d5fd6';
+  };
+
+  let svg = '';
+  svg += '<defs><marker id="peArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">';
+  svg += '<path d="M 0 1 L 10 5 L 0 9 z" fill="' + (isMat ? '#1d5fd6' : '#0d8a6a') + '"/></marker></defs>';
+
+  // Base relations -> SELECT boxes
+  svg += '<rect x="14" y="24" width="128" height="44" rx="7" fill="' + hi('selE') + '" stroke="' + strokeFor('selE') + '" stroke-width="2"/>';
+  svg += '<text x="78" y="43" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">SELECT (E)</text>';
+  svg += '<text x="78" y="59" text-anchor="middle" font-size="10" fill="#526075">Base: EMPLOYEE</text>';
+
+  svg += '<rect x="14" y="114" width="128" height="44" rx="7" fill="' + hi('selD') + '" stroke="' + strokeFor('selD') + '" stroke-width="2"/>';
+  svg += '<text x="78" y="133" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">SELECT (D)</text>';
+  svg += '<text x="78" y="149" text-anchor="middle" font-size="10" fill="#526075">Base: DEPARTMENT</text>';
+
+  if (isMat) {
+    // Temp file 1 & 2 on disk
+    const f1 = st.files.includes(1);
+    const f2 = st.files.includes(2);
+    const f3 = st.files.includes(3);
+
+    svg += '<line x1="142" y1="46" x2="176" y2="46" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+    svg += '<rect x="180" y="26" width="96" height="40" rx="6" fill="' + (f1 ? '#fee2e2' : '#f0f3f8') + '" stroke="' + (f1 ? '#b91c1c' : '#9aa9bf') + '" stroke-width="1.8" stroke-dasharray="' + (f1 ? '0' : '4 3') + '"/>';
+    svg += '<text x="228" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b2230">Temp File 1</text>';
+    svg += '<text x="228" y="58" text-anchor="middle" font-size="9.5" fill="#b91c1c">' + (f1 ? 'On Disk' : 'Not written') + '</text>';
+
+    svg += '<line x1="142" y1="136" x2="176" y2="136" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+    svg += '<rect x="180" y="116" width="96" height="40" rx="6" fill="' + (f2 ? '#fee2e2' : '#f0f3f8') + '" stroke="' + (f2 ? '#b91c1c' : '#9aa9bf') + '" stroke-width="1.8" stroke-dasharray="' + (f2 ? '0' : '4 3') + '"/>';
+    svg += '<text x="228" y="134" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b2230">Temp File 2</text>';
+    svg += '<text x="228" y="148" text-anchor="middle" font-size="9.5" fill="#b91c1c">' + (f2 ? 'On Disk' : 'Not written') + '</text>';
+
+    svg += '<line x1="276" y1="46" x2="322" y2="82" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+    svg += '<line x1="276" y1="136" x2="322" y2="100" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+
+    // JOIN box
+    svg += '<rect x="326" y="68" width="92" height="46" rx="7" fill="' + hi('join') + '" stroke="' + strokeFor('join') + '" stroke-width="2"/>';
+    svg += '<text x="372" y="95" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2230">JOIN (⋈)</text>';
+
+    // Temp file 3
+    svg += '<line x1="418" y1="91" x2="452" y2="91" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+    svg += '<rect x="456" y="71" width="96" height="40" rx="6" fill="' + (f3 ? '#fee2e2' : '#f0f3f8') + '" stroke="' + (f3 ? '#b91c1c' : '#9aa9bf') + '" stroke-width="1.8" stroke-dasharray="' + (f3 ? '0' : '4 3') + '"/>';
+    svg += '<text x="504" y="89" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b2230">Temp File 3</text>';
+    svg += '<text x="504" y="103" text-anchor="middle" font-size="9.5" fill="#b91c1c">' + (f3 ? 'On Disk' : 'Not written') + '</text>';
+
+    // PROJECT box
+    svg += '<line x1="552" y1="91" x2="584" y2="91" stroke="#1d5fd6" stroke-width="2" marker-end="url(#peArr)"/>';
+    svg += '<rect x="588" y="68" width="118" height="46" rx="7" fill="' + hi('proj') + '" stroke="' + strokeFor('proj') + '" stroke-width="2"/>';
+    svg += '<text x="647" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">PROJECT (π)</text>';
+    svg += '<text x="647" y="104" text-anchor="middle" font-size="9.5" fill="#526075">→ Final Result</text>';
+  } else {
+    // Pipelined direct tuple streams
+    const callLabel = st.active === 'open' ? 'Open()' : (st.active === 'close' ? 'Close()' : 'Get_Next() → tuple');
+
+    svg += '<line x1="142" y1="46" x2="296" y2="82" stroke="#0d8a6a" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#peArr)"/>';
+    svg += '<line x1="142" y1="136" x2="296" y2="100" stroke="#0d8a6a" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#peArr)"/>';
+    svg += '<text x="220" y="34" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0d8a6a">' + callLabel + '</text>';
+    svg += '<text x="220" y="156" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0d8a6a">' + callLabel + '</text>';
+
+    // JOIN iterator
+    svg += '<rect x="300" y="66" width="120" height="50" rx="7" fill="' + hi('join') + '" stroke="' + strokeFor('join') + '" stroke-width="2"/>';
+    svg += '<text x="360" y="87" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2230">JOIN Iterator</text>';
+    svg += '<text x="360" y="104" text-anchor="middle" font-size="10" fill="#0d8a6a">In-memory stream</text>';
+
+    svg += '<line x1="420" y1="91" x2="544" y2="91" stroke="#0d8a6a" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#peArr)"/>';
+    svg += '<text x="482" y="80" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0d8a6a">' + callLabel + '</text>';
+
+    // PROJECT iterator
+    svg += '<rect x="548" y="66" width="154" height="50" rx="7" fill="' + hi('proj') + '" stroke="' + strokeFor('proj') + '" stroke-width="2"/>';
+    svg += '<text x="625" y="87" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b2230">PROJECT Iterator</text>';
+    svg += '<text x="625" y="104" text-anchor="middle" font-size="10" fill="#0d8a6a">' + (st.active === 'stream1' || st.active === 'stream2' ? 'Emitting output tuples!' : '0 temp disk files') + '</text>';
+  }
+
+  document.getElementById('peSvg').innerHTML = svg;
+}
+
+function setPipeMode(mode) {
+  peMode = mode;
+  peIdx = 0;
+  document.getElementById('modeMat').classList.toggle('active-tab', mode === 'mat');
+  document.getElementById('modePipe').classList.toggle('active-tab', mode === 'pipe');
+  renderPE();
+}
+
+document.getElementById('pePrev').addEventListener('click', () => { if (peIdx > 0) { peIdx--; renderPE(); } });
+document.getElementById('peNext').addEventListener('click', () => {
+  if (peIdx < peData[peMode].steps.length - 1) { peIdx++; renderPE(); }
+});
+renderPE();
+
+// ===== Widget 9: Horizontal Partitioning Visualizer =====
+const sampleTuples = [
+  { id: 't0', name: 'Ali',   age: 22 },
+  { id: 't1', name: 'Mona',  age: 25 },
+  { id: 't2', name: 'Omar',  age: 29 },
+  { id: 't3', name: 'Sara',  age: 31 },
+  { id: 't4', name: 'Nour',  age: 36 },
+  { id: 't5', name: 'Karim', age: 42 }
+];
+
+function showPart(scheme, btn) {
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active-tab'));
+    btn.classList.add('active-tab');
+  }
+  const disks = [
+    { title: 'Disk 0', sub: '', items: [] },
+    { title: 'Disk 1', sub: '', items: [] },
+    { title: 'Disk 2', sub: '', items: [] }
+  ];
+  let desc = '';
+
+  if (scheme === 'rr') {
+    desc = 'Round-robin assigns tuple i to Disk (i mod 3): perfectly even load balance, but equality/range queries on Age must scan all 3 disks.';
+    disks[0].sub = 'i mod 3 = 0';
+    disks[1].sub = 'i mod 3 = 1';
+    disks[2].sub = 'i mod 3 = 2';
+    sampleTuples.forEach((t, i) => disks[i % 3].items.push(t.id + ': ' + t.name + ' (Age ' + t.age + ')'));
+  } else if (scheme === 'range') {
+    desc = 'Range partitioning uses a range vector on Age: equality (Age = 29) touches only Disk 1, and sorting on Age simply sorts each disk in parallel and concatenates!';
+    disks[0].sub = 'Age 20 – 27';
+    disks[1].sub = 'Age 28 – 34';
+    disks[2].sub = 'Age 35 – 45';
+    sampleTuples.forEach(t => {
+      const d = t.age <= 27 ? 0 : (t.age <= 34 ? 1 : 2);
+      disks[d].items.push(t.id + ': ' + t.name + ' (Age ' + t.age + ')');
+    });
+  } else {
+    desc = 'Hash partitioning assigns tuple t to Disk h(Age) = Age mod 3: great for equality queries and hash joins, though nonuniform values can introduce skew (Disk 1 has 3 tuples, Disk 2 has 1).';
+    disks[0].sub = 'Age mod 3 = 0';
+    disks[1].sub = 'Age mod 3 = 1';
+    disks[2].sub = 'Age mod 3 = 2';
+    sampleTuples.forEach(t => disks[t.age % 3].items.push(t.id + ': ' + t.name + ' (Age ' + t.age + ')'));
+  }
+
+  document.getElementById('partDesc').textContent = desc;
+  document.getElementById('partDisks').innerHTML = disks.map(d =>
+    '<div class="card">' +
+      '<h4>' + d.title + ' <span style="font-size:12px; font-weight:600; color:var(--muted);">(' + d.sub + ')</span></h4>' +
+      d.items.map(it => '<div class="tuple-item"><span>' + it + '</span></div>').join('') +
+    '</div>'
+  ).join('');
+}
+showPart('rr', null);
+
+// ===== Exam Quiz Reveal / Hide =====
+function toggleAns(btn) {
+  const ans = btn.closest('.q-card').querySelector('.q-ans');
+  const shown = ans.classList.toggle('show');
+  btn.textContent = shown ? 'Hide Answer' : 'Show Answer';
+}
+
+function toggleAllAnswers(show) {
+  document.querySelectorAll('.q-card').forEach(card => {
+    card.querySelector('.q-ans').classList.toggle('show', show);
+    const btn = card.querySelector('.q-head button');
+    if (btn) btn.textContent = show ? 'Hide Answer' : 'Show Answer';
+  });
+}
+</script>
+</body>
+</html>

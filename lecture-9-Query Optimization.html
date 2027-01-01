@@ -1,0 +1,2496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 19: Query Optimization — Interactive Study Notes</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-alt: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --accent: #0f766e;
+    --accent-soft: #f0fdfa;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+    --purple: #6d28d9;
+    --purple-soft: #f5f3ff;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --sidebar-w: 270px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 15.5px;
+  }
+
+  /* Layout */
+  .layout {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+    z-index: 100;
+    transition: transform 0.25s ease;
+  }
+  .sidebar-header {
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--primary);
+    background: var(--primary-soft);
+    padding: 3px 8px;
+    border-radius: 99px;
+    margin-bottom: 6px;
+  }
+  .sidebar-title {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 0;
+    line-height: 1.3;
+  }
+  .sidebar-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 4px 0 0;
+  }
+  .nav-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .nav-list li { margin-bottom: 4px; }
+  .nav-link {
+    display: block;
+    padding: 7px 10px;
+    border-radius: 7px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-link:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+  }
+  .nav-link.active {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-weight: 700;
+  }
+  .nav-sub {
+    padding-left: 22px;
+    font-size: 12.5px;
+  }
+  .nav-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 12px 0;
+  }
+
+  /* Mobile toggle */
+  .mobile-bar {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 120;
+  }
+  .menu-btn {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Main content */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    padding: 36px 40px 80px;
+    max-width: calc(var(--sidebar-w) + 980px);
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #0f766e 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 28px 32px;
+    margin-bottom: 32px;
+    box-shadow: var(--shadow);
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }
+  .hero p { margin: 0; opacity: 0.93; max-width: 760px; font-size: 15px; }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .hero-pill {
+    background: rgba(255,255,255,0.16);
+    padding: 4px 11px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 30px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+  section h2 {
+    margin: 0 0 14px;
+    font-size: 22px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sec-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .slide-tag {
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    padding: 2px 9px;
+    border-radius: 99px;
+  }
+  section h3 {
+    margin: 22px 0 10px;
+    font-size: 17.5px;
+    color: #1e293b;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+  }
+  section h4 {
+    margin: 16px 0 6px;
+    font-size: 15px;
+    color: var(--primary-dark);
+  }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+
+  .bridge {
+    background: var(--primary-soft);
+    border-left: 4px solid var(--primary);
+    padding: 11px 15px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 16px;
+    font-size: 14.5px;
+    color: #1e3a8a;
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 8px;
+    padding: 13px 16px;
+    margin: 14px 0;
+    font-size: 14.5px;
+  }
+  .callout-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: block;
+  }
+  .callout-warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-left: 4px solid var(--warn);
+    color: #78350f;
+  }
+  .callout-info {
+    background: var(--accent-soft);
+    border: 1px solid #99f6e4;
+    border-left: 4px solid var(--accent);
+    color: #134e4a;
+  }
+  .callout-purple {
+    background: var(--purple-soft);
+    border: 1px solid #ddd6fe;
+    border-left: 4px solid var(--purple);
+    color: #4c1d95;
+  }
+
+  /* Code & Formulas */
+  pre.sql {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 13px 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 10px 0 14px;
+  }
+  .kw { color: #93c5fd; font-weight: 700; }
+  .str { color: #86efac; }
+  .cm { color: #94a3b8; font-style: italic; }
+
+  code {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    color: #0f172a;
+  }
+  .formula-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 15px;
+    margin: 10px 0 14px;
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-size: 16.5px;
+    overflow-x: auto;
+  }
+  .math {
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-size: 1.04em;
+  }
+
+  /* Grids & Side-by-side */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 14px 0;
+  }
+  .card {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card h4 { margin-top: 0; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 12px 0 16px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 11px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface-alt);
+    font-weight: 700;
+    color: #1e293b;
+  }
+  tr:nth-child(even) td { background: #fcfdff; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Interactive Widgets */
+  .widget {
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    overflow: hidden;
+    margin: 18px 0;
+  }
+  .widget-header {
+    background: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 11px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .widget-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: #0f172a;
+  }
+  .widget-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: var(--primary-dark); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid #cbd5e1;
+  }
+  .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+  .btn-secondary.active-tab {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .step-indicator {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    background: var(--primary-soft);
+    padding: 4px 10px;
+    border-radius: 99px;
+  }
+  .widget-body {
+    padding: 16px;
+  }
+  .widget-split {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .svg-stage {
+    background: #fafcff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: auto;
+  }
+  .svg-stage svg { max-width: 100%; height: auto; display: block; }
+  .step-explain {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 14px;
+  }
+  .step-explain h4 { margin: 0 0 6px; font-size: 15px; }
+
+  /* Cost Calculator */
+  .calc-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .calc-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+  .calc-field input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .winner-row td {
+    background: #ecfdf5 !important;
+    font-weight: 700;
+    color: #065f46;
+  }
+
+  /* Quiz */
+  .quiz-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+    background: #fff;
+  }
+  .quiz-q {
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .quiz-ans {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid #16a34a;
+    border-radius: 0 6px 6px 0;
+    font-size: 14.5px;
+  }
+  .quiz-ans.open { display: block; }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .mobile-bar { display: flex; }
+    .sidebar {
+      transform: translateX(-100%);
+      top: 52px;
+      height: calc(100vh - 52px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .main {
+      margin-left: 0;
+      padding: 72px 16px 60px;
+      max-width: 100%;
+    }
+    .grid-2, .grid-3, .widget-split { grid-template-columns: 1fr; }
+    section { padding: 20px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mobile-bar">
+  <strong>Ch. 19: Query Optimization</strong>
+  <button class="menu-btn" id="menuToggle" type="button">Sections</button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Study Notes Navigation">
+    <div class="sidebar-header">
+      <span class="sidebar-badge">Database Systems Exam</span>
+      <h2 class="sidebar-title">Query Optimization</h2>
+      <p class="sidebar-sub">Slides 19-1 to 19-47 &bull; Chapter 19</p>
+    </div>
+    <ul class="nav-list">
+      <li><a class="nav-link active" href="#sec1">1. Representation: Graphs &amp; Trees</a></li>
+      <li><a class="nav-link" href="#sec2">2. Heuristic Tree Optimization</a></li>
+      <li><a class="nav-link nav-sub" href="#sec2-example">Q Transformation (a)&ndash;(e)</a></li>
+      <li><a class="nav-link nav-sub" href="#sec2-rules">Equivalence Rules &amp; Summary</a></li>
+      <li><a class="nav-link" href="#sec3">3. Execution Plans &amp; Pipelining</a></li>
+      <li><a class="nav-link" href="#sec4">4. Subqueries &amp; Views</a></li>
+      <li><a class="nav-link nav-sub" href="#sec4-nested">Nested Subqueries &amp; Unnesting</a></li>
+      <li><a class="nav-link nav-sub" href="#sec4-views">View Merging &amp; GROUP BY</a></li>
+      <li><a class="nav-link nav-sub" href="#sec4-mat">Materialized Views &amp; IVM</a></li>
+      <li><a class="nav-link" href="#sec5">5. Cost-Based Optimization &amp; Stats</a></li>
+      <li><a class="nav-link nav-sub" href="#sec5-catalog">Catalog &amp; Histograms</a></li>
+      <li><a class="nav-link" href="#sec6">6. SELECT &amp; JOIN Cost Functions</a></li>
+      <li><a class="nav-link nav-sub" href="#sec6-select">SELECT Formulas (S1&ndash;S8)</a></li>
+      <li><a class="nav-link nav-sub" href="#sec6-join">JOIN Formulas (J1&ndash;J4, Semi/Anti)</a></li>
+      <li><a class="nav-link" href="#sec7">7. Join Ordering, Physical Opt &amp; Q2</a></li>
+      <li><a class="nav-link nav-sub" href="#sec7-trees">Left-Deep, Right-Deep &amp; Bushy</a></li>
+      <li><a class="nav-link nav-sub" href="#sec7-phys">Physical Optimization</a></li>
+      <li><a class="nav-link nav-sub" href="#sec7-q2">Worked Cost Example: Q2</a></li>
+      <div class="nav-divider"></div>
+      <li><a class="nav-link" href="#cheatsheet">Exam Cheat Sheet &amp; Flags</a></li>
+      <li><a class="nav-link" href="#quiz">10 Exam-Style Questions</a></li>
+    </ul>
+  </nav>
+
+  <main class="main">
+    <header class="hero">
+      <h1>Chapter 19: Query Optimization</h1>
+      <p>A connected, exam-focused walkthrough strictly scoped to Lecture Slides 19-1 through 19-47, with explanations, worked examples, and flagged slide/textbook discrepancies from Chapter 19.</p>
+      <div class="hero-meta">
+        <span class="hero-pill">Query Trees &amp; Heuristics</span>
+        <span class="hero-pill">Subqueries, Views &amp; IVM</span>
+        <span class="hero-pill">Cost Models (S1&ndash;S8, J1&ndash;J4)</span>
+        <span class="hero-pill">Join Ordering &amp; Q2 Walkthrough</span>
+      </div>
+    </header>
+
+    <!-- ==================== SECTION 1 ==================== -->
+    <section id="sec1">
+      <h2><span class="sec-num">1</span> Why Optimize &mdash; and How a DBMS Represents a Query <span class="slide-tag">Slides 19-1 to 19-7</span></h2>
+      <p>When you write an SQL query, you describe <em>what</em> data you want, not <em>how</em> the database should fetch it. Because the same SQL query can be executed in many ways whose costs differ by orders of magnitude, a DBMS uses a <strong>query optimizer</strong> to select the best available strategy for executing a query based on the available information about the schema and the contents of the relations involved. Note that "optimization" is slightly a misnomer: the chosen plan is not guaranteed to be the absolute theoretical optimum, because the goal is to find an efficient, cost-effective plan in a reasonable amount of time.</p>
+
+      <p>Turning a high-level SQL query into an executable strategy follows a three-step pipeline:</p>
+      <ol>
+        <li><strong>Step 1 (Scanning &amp; Parsing):</strong> The scanner and parser translate the SQL text into an <em>initial query representation</em>.</li>
+        <li><strong>Step 2 (Heuristic Optimization):</strong> That internal representation is transformed according to <em>heuristic rules</em>&mdash;for example, applying <code>SELECT</code> (<span class="math">&sigma;</span>) and <code>PROJECT</code> (<span class="math">&pi;</span>) before <code>JOIN</code> (<span class="math">&#x22C8;</span>), because binary operations like <code>JOIN</code> produce results whose size is roughly a multiplicative function of their input sizes, whereas <code>SELECT</code> and <code>PROJECT</code> shrink input files first.</li>
+        <li><strong>Step 3 (Query Execution Plan Generation):</strong> The optimizer converts the optimized representation into a <em>query execution plan</em> that executes groups of operations using the available access paths (indexes, file organizations) on the involved files.</li>
+      </ol>
+
+      <p>Before the optimizer can rearrange anything, it needs an internal data structure for the query. Two representations exist, and we compare them on query <strong>Q2</strong> (retrieve project number, controlling department number, and department manager's last name, address, and birthdate for every project located in <code>'Stafford'</code>):</p>
+
+      <pre class="sql"><span class="kw">SELECT</span> P.Pnumber, P.Dnum, E.Lname, E.Address, E.Bdate
+<span class="kw">FROM</span>   PROJECT P, DEPARTMENT D, EMPLOYEE E
+<span class="kw">WHERE</span>  P.Dnum = D.Dnumber <span class="kw">AND</span> D.Mgr_ssn = E.Ssn <span class="kw">AND</span> P.Plocation = <span class="str">'Stafford'</span>;</pre>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Query Graph (Relational Calculus)</h4>
+          <p>Represents a <strong>relational calculus</strong> expression neutrally without specifying execution order:</p>
+          <ul>
+            <li><strong>Relation nodes:</strong> single circles (<code>P</code>, <code>D</code>, <code>E</code>).</li>
+            <li><strong>Constant nodes:</strong> double circles/ovals (<code>'Stafford'</code>).</li>
+            <li><strong>Edges:</strong> selection and join conditions (<code>P.Plocation='Stafford'</code>, <code>P.Dnum=D.Dnumber</code>, <code>D.Mgr_ssn=E.Ssn</code>).</li>
+            <li><strong>Retrieved attributes:</strong> shown in square brackets above each relation (<code>[P.Pnumber, P.Dnum]</code> and <code>[E.Lname, E.Address, E.Bdate]</code>).</li>
+          </ul>
+          <p><strong>Limitation:</strong> There is only one graph per query, and it <em>does not indicate an order</em> in which operations should be performed.</p>
+        </div>
+        <div class="card">
+          <h4>Query Tree (Relational Algebra)</h4>
+          <p>A tree data structure corresponding to a <strong>relational algebra</strong> expression:</p>
+          <div class="formula-box" style="font-size:14px;">
+            &pi;<sub>Pnumber, Dnum, Lname, Address, Bdate</sub>( ( (&sigma;<sub>Plocation='Stafford'</sub>(PROJECT)) &#x22C8;<sub>Dnum=Dnumber</sub> DEPARTMENT ) &#x22C8;<sub>Mgr_ssn=Ssn</sub> EMPLOYEE )
+          </div>
+          <ul>
+            <li><strong>Leaf nodes:</strong> input database relations.</li>
+            <li><strong>Internal nodes:</strong> relational algebra operations.</li>
+          </ul>
+          <p><strong>Why RDBMSs prefer Query Trees:</strong> A query tree represents a <em>specific order of operations</em> for executing the query, which the optimizer needs to reason about execution strategies.</p>
+        </div>
+      </div>
+
+      <h3>How a Query Tree Executes</h3>
+      <ol>
+        <li>Execution starts at the <strong>leaf nodes</strong> (the input database relations).</li>
+        <li>Whenever an internal node's operands are available, that internal node's operation is executed and the node is <strong>replaced by its resulting relation</strong>.</li>
+        <li>Execution moves bottom-up (node (1) must begin before node (2), and node (2) before node (3)) and terminates when the <strong>root node</strong> executes and produces the final query result.</li>
+      </ol>
+
+      <!-- INTERACTIVE WIDGET 1: Q2 Query Graph + Step-Through Query Tree Execution -->
+      <div class="widget">
+        <div class="widget-header">
+          <span class="widget-title">Interactive Diagram: Q2 Query Graph vs. Bottom-Up Query Tree Execution</span>
+          <div class="widget-controls">
+            <button class="btn btn-secondary" id="q2Prev" type="button">&larr; Back</button>
+            <span class="step-indicator" id="q2StepLabel">Step 0 / 4</span>
+            <button class="btn" id="q2Next" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="grid-2" style="align-items:start;">
+            <div>
+              <p style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">Q2 Query Graph (Order-Independent)</p>
+              <div class="svg-stage">
+                <svg viewBox="0 0 430 220" width="430" height="220" role="img" aria-label="Query Graph for Q2">
+                  <!-- Bracketed attributes -->
+                  <text x="65" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">[P.Pnumber, P.Dnum]</text>
+                  <text x="330" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">[E.Lname, E.Address, E.Bdate]</text>
+                  <!-- Edges -->
+                  <line x1="87" y1="70" x2="198" y2="70" stroke="#334155" stroke-width="2"/>
+                  <line x1="242" y1="70" x2="348" y2="70" stroke="#334155" stroke-width="2"/>
+                  <line x1="65" y1="92" x2="65" y2="152" stroke="#334155" stroke-width="2"/>
+                  <!-- Edge labels -->
+                  <text x="142" y="61" text-anchor="middle" font-size="11" fill="#0f172a">P.Dnum=D.Dnumber</text>
+                  <text x="295" y="61" text-anchor="middle" font-size="11" fill="#0f172a">D.Mgr_ssn=E.Ssn</text>
+                  <text x="74" y="128" text-anchor="start" font-size="11" fill="#0f172a">P.Plocation='Stafford'</text>
+                  <!-- Relation nodes -->
+                  <circle cx="65" cy="70" r="22" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+                  <text x="65" y="75" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">P</text>
+                  <circle cx="220" cy="70" r="22" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+                  <text x="220" y="75" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">D</text>
+                  <circle cx="370" cy="70" r="22" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+                  <text x="370" y="75" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">E</text>
+                  <!-- Constant node (double oval) -->
+                  <rect x="20" y="154" width="90" height="40" rx="20" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+                  <rect x="25" y="159" width="80" height="30" rx="15" fill="none" stroke="#0f766e" stroke-width="1.5"/>
+                  <text x="65" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">'Stafford'</text>
+                </svg>
+              </div>
+            </div>
+            <div>
+              <p style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">Q2 Query Tree Execution (Step-by-Step)</p>
+              <div class="svg-stage" id="q2TreeStage"></div>
+            </div>
+          </div>
+          <div class="step-explain" id="q2Explain" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2 ==================== -->
+    <section id="sec2">
+      <h2><span class="sec-num">2</span> Heuristic Optimization of Query Trees <span class="slide-tag">Slides 19-8 to 19-16</span></h2>
+      <div class="bridge">
+        <strong>Why we need transformation rules:</strong> Section 1 showed that a query tree fixes a specific order of operations, and many different query trees can be semantically equivalent (produce the exact same result). However, the <em>initial (canonical) query tree</em> produced directly by the SQL parser is deliberately simple to construct and catastrophically slow to execute.
+      </div>
+
+      <p>For any <code>SELECT-PROJECT-JOIN</code> query like <strong>Q2</strong>, the parser builds the canonical tree by taking the <strong>Cartesian product (&times;)</strong> of all relations in the <code>FROM</code> clause first, then applying the entire <code>WHERE</code> clause as one giant <code>SELECT</code> (<span class="math">&sigma;</span>), and finally applying <code>PROJECT</code> (<span class="math">&pi;</span>) on the <code>SELECT</code> list. For example, if <code>PROJECT</code>, <code>DEPARTMENT</code>, and <code>EMPLOYEE</code> had 100, 20, and 5,000 tuples (100, 50, and 150 bytes each), the Cartesian product would generate <strong>10 million tuples of 300 bytes each</strong>! Thus, the initial query tree is <em>never executed directly</em>; the heuristic optimizer transforms it into an equivalent, efficient final tree.</p>
+
+      <div class="svg-stage" style="margin-bottom:16px;">
+        <svg viewBox="0 0 560 220" width="560" height="220" role="img" aria-label="Initial canonical query tree for Q2">
+          <text x="280" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">&pi; P.Pnumber, P.Dnum, E.Lname, E.Address, E.Bdate</text>
+          <line x1="280" y1="27" x2="280" y2="48" stroke="#475569" stroke-width="1.8"/>
+          <text x="280" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b91c1c">&sigma; P.Dnum=D.Dnumber AND D.Mgr_ssn=E.Ssn AND P.Plocation='Stafford'</text>
+          <line x1="280" y1="72" x2="280" y2="92" stroke="#475569" stroke-width="1.8"/>
+          <text x="280" y="108" text-anchor="middle" font-size="16" font-weight="800" fill="#b91c1c">&times;</text>
+          <line x1="270" y1="112" x2="195" y2="145" stroke="#475569" stroke-width="1.8"/>
+          <line x1="290" y1="112" x2="380" y2="145" stroke="#475569" stroke-width="1.8"/>
+          <text x="188" y="158" text-anchor="middle" font-size="16" font-weight="800" fill="#b91c1c">&times;</text>
+          <line x1="178" y1="163" x2="115" y2="188" stroke="#475569" stroke-width="1.8"/>
+          <line x1="198" y1="163" x2="260" y2="188" stroke="#475569" stroke-width="1.8"/>
+          <circle cx="105" cy="198" r="17" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="105" y="203" text-anchor="middle" font-size="13" font-weight="700">P</text>
+          <circle cx="270" cy="198" r="17" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="270" y="203" text-anchor="middle" font-size="13" font-weight="700">D</text>
+          <circle cx="390" cy="158" r="17" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="390" y="163" text-anchor="middle" font-size="13" font-weight="700">E</text>
+          <text x="485" y="208" text-anchor="middle" font-size="11.5" font-style="italic" fill="#64748b">Canonical tree for Q2 (never executed)</text>
+        </svg>
+      </div>
+
+      <h3 id="sec2-example">Worked Transformation Example: Query Q (Slides 19-9 to 19-13)</h3>
+      <p>Find the last names of employees born after 1957 who work on the <code>'Aquarius'</code> project:</p>
+      <pre class="sql"><span class="kw">SELECT</span> E.Lname
+<span class="kw">FROM</span>   EMPLOYEE E, WORKS_ON W, PROJECT P
+<span class="kw">WHERE</span>  P.Pname = <span class="str">'Aquarius'</span> <span class="kw">AND</span> P.Pnumber = W.Pno
+       <span class="kw">AND</span> E.Essn = W.Ssn <span class="kw">AND</span> E.Bdate &gt; <span class="str">'1957-12-31'</span>;</pre>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Typo in Both Slides &amp; Textbook (Slide 19-9 &amp; Ch. 19 p. 695)</span>
+        <p style="margin-bottom:6px;"><strong>1. Swapped attribute prefixes:</strong> Both the slide and the textbook write <code>E.Essn = W.Ssn</code> in SQL query Q. However, in the COMPANY schema&mdash;and even in Slide 19-13's own Step (e) tree where <code>WORKS_ON</code> projects <code>Essn, Pno</code> and <code>EMPLOYEE</code> projects <code>Ssn, Lname</code>&mdash;<code>Ssn</code> belongs to <code>EMPLOYEE</code> and <code>Essn</code> belongs to <code>WORKS_ON</code>. The correct predicate is <code>W.Essn = E.Ssn</code>.</p>
+        <p style="margin-bottom:0;"><strong>2. Textbook slip on Step (c):</strong> On p. 695, the textbook explains switching <code>PROJECT</code> and <code>EMPLOYEE</code> by stating that <code>Pnumber</code> is a key of <code>PROJECT</code> so the <code>SELECT</code> retrieves a single record. In fact, the <code>SELECT</code> on <code>PROJECT</code> is <code>Pname = 'Aquarius'</code> (which is also a unique candidate key in the COMPANY schema, so the single-record reasoning still holds).</p>
+      </div>
+
+      <!-- INTERACTIVE WIDGET 2: Query Transformation Step-Through (a)-(e) -->
+      <div class="widget">
+        <div class="widget-header">
+          <span class="widget-title">Interactive Step-Through: Transforming Query Q from (a) Canonical Tree to (e) Optimized Tree</span>
+          <div class="widget-controls">
+            <button class="btn btn-secondary" id="qtPrev" type="button">&larr; Back</button>
+            <span class="step-indicator" id="qtStepLabel">Step (a) &bull; 1 / 5</span>
+            <button class="btn" id="qtNext" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div class="widget-body widget-split">
+          <div class="svg-stage" id="qtSvgStage"></div>
+          <div class="step-explain" id="qtExplain"></div>
+        </div>
+      </div>
+
+      <p><strong>Full progression summary (always visible):</strong> <strong>(a)</strong> Canonical tree builds <code>(EMPLOYEE &times; WORKS_ON) &times; PROJECT</code> before applying all conditions. <strong>(b)</strong> Push <code>SELECT</code> operations down the tree to filter tuples early: <code>&sigma;<sub>Bdate&gt;'1957-12-31'</sub></code> onto <code>EMPLOYEE</code>, <code>&sigma;<sub>Pname='Aquarius'</sub></code> onto <code>PROJECT</code>, and split join predicates above each <code>&times;</code>. <strong>(c)</strong> Switch <code>PROJECT</code> and <code>EMPLOYEE</code> so the more restrictive <code>SELECT</code> (<code>Pname='Aquarius'</code>, yielding only 1 project tuple) runs first. <strong>(d)</strong> Replace each <code>(&times;, &sigma;<sub>join</sub>)</code> pair with a <code>JOIN</code> (<code>&#x22C8;</code>). <strong>(e)</strong> Push <code>PROJECT</code> (<code>&pi;</code>) operations down to keep only the attributes required by later joins and the final output (<code>Pnumber</code> from <code>PROJECT</code>; <code>Essn, Pno</code> from <code>WORKS_ON</code>; <code>Essn</code> after the first join; <code>Ssn, Lname</code> from <code>EMPLOYEE</code>), shrinking column width of every intermediate relation.</p>
+
+      <h3 id="sec2-rules">Equivalence-Preserving Transformation Rules &amp; Summary (Slides 19-14 to 19-16)</h3>
+      <p>Every transformation step must guarantee an <strong>equivalent query tree</strong> (same meaning/result; attribute order in a relation does not matter). The slides present four core relational algebra transformation rules:</p>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Slide Typo (Slide 19-15)</span>
+        Slide 19-15's title reads <em>"General Transformation Rules for <strong>Rational</strong> Algebra Equations"</em> instead of <strong>Relational</strong> Algebra Operations (as in the textbook).
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Rule Name</th><th>Equivalence</th><th>Why It Works / What It Enables</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Cascade of &sigma;</strong></td>
+              <td><span class="math">&sigma;<sub>c<sub>1</sub> AND c<sub>2</sub> AND &hellip; AND c<sub>n</sub></sub>(R) &equiv; &sigma;<sub>c<sub>1</sub></sub>(&sigma;<sub>c<sub>2</sub></sub>(&hellip;(&sigma;<sub>c<sub>n</sub></sub>(R))&hellip;))</span></td>
+              <td>Breaks a conjunctive selection into individual <span class="math">&sigma;</span> operations so each condition can move down its own branch of the tree.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Commutativity of &sigma;</strong></td>
+              <td><span class="math">&sigma;<sub>c<sub>1</sub></sub>(&sigma;<sub>c<sub>2</sub></sub>(R)) &equiv; &sigma;<sub>c<sub>2</sub></sub>(&sigma;<sub>c<sub>1</sub></sub>(R))</span></td>
+              <td>Selection conditions can be applied in any order (allowing more restrictive conditions to run first).</td>
+            </tr>
+            <tr>
+              <td><strong>3. Cascade of &pi;</strong></td>
+              <td><span class="math">&pi;<sub>List<sub>1</sub></sub>(&pi;<sub>List<sub>2</sub></sub>(&hellip;(&pi;<sub>List<sub>n</sub></sub>(R))&hellip;)) &equiv; &pi;<sub>List<sub>1</sub></sub>(R)</span></td>
+              <td>In a sequence of projections, all intermediate projections except the final (outermost) one can be ignored (assuming each outer list is a subset of the inner list).</td>
+            </tr>
+            <tr>
+              <td><strong>4. Commuting &sigma; with &pi;</strong></td>
+              <td><span class="math">&pi;<sub>A<sub>1</sub>,&hellip;,A<sub>n</sub></sub>(&sigma;<sub>c</sub>(R)) &equiv; &sigma;<sub>c</sub>(&pi;<sub>A<sub>1</sub>,&hellip;,A<sub>n</sub></sub>(R))</span></td>
+              <td>Valid <em>only if</em> selection condition <span class="math">c</span> involves exclusively attributes in the projection list <span class="math">A<sub>1</sub>, &hellip;, A<sub>n</sub></span>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-info">
+        <span class="callout-title">Summary of Heuristics for Algebraic Optimization (Slide 19-16)</span>
+        <ul style="margin-bottom:0;">
+          <li><strong>Apply size-reducing operations first:</strong> perform <code>SELECT</code> (reduces tuples/rows) and <code>PROJECT</code> (reduces attributes/columns) as early as possible by moving them as far down the tree as possible.</li>
+          <li><strong>Execute the most restrictive operations first:</strong> run the <code>SELECT</code> and <code>JOIN</code> operations that produce the fewest tuples or smallest size before other similar operations.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3 ==================== -->
+    <section id="sec3">
+      <h2><span class="sec-num">3</span> From Query Trees to Execution Plans: Materialization vs. Pipelining <span class="slide-tag">Slides 19-17 to 19-18</span></h2>
+      <div class="bridge">
+        <strong>From logical tree to physical plan:</strong> An optimized query tree specifies <em>which</em> relational operations to run and in <em>what order</em>, but the DBMS still cannot execute it until it decides <em>which access paths and algorithms</em> implement each node&mdash;and how intermediate results pass from one node to the next.
+      </div>
+
+      <p>A <strong>query execution plan</strong> augments a query tree with two concrete decisions: (1) the <strong>access methods</strong> available for each relation, and (2) the <strong>algorithms</strong> used to compute each relational operator. Consider query <strong>Q1</strong>:</p>
+      <div class="formula-box">
+        &pi;<sub>Fname, Lname, Address</sub>( &sigma;<sub>Dname='Research'</sub>(DEPARTMENT) &#x22C8;<sub>Dnumber=Dno</sub> EMPLOYEE )
+      </div>
+
+      <div class="grid-2" style="align-items:center;">
+        <div class="svg-stage">
+          <svg viewBox="0 0 360 215" width="360" height="215" role="img" aria-label="Query tree for Q1">
+            <text x="180" y="22" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e3a8a">&pi; Fname, Lname, Address</text>
+            <line x1="180" y1="30" x2="180" y2="55" stroke="#475569" stroke-width="2"/>
+            <text x="180" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">&#x22C8; Dnumber = Dno</text>
+            <line x1="168" y1="80" x2="95" y2="118" stroke="#475569" stroke-width="2"/>
+            <line x1="192" y1="80" x2="275" y2="118" stroke="#475569" stroke-width="2"/>
+            <text x="95" y="135" text-anchor="middle" font-size="13" font-weight="700" fill="#6d28d9">&sigma; Dname = 'Research'</text>
+            <line x1="95" y1="143" x2="95" y2="174" stroke="#475569" stroke-width="2"/>
+            <rect x="30" y="176" width="130" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+            <text x="95" y="195" text-anchor="middle" font-size="12.5" font-weight="700">DEPARTMENT</text>
+            <rect x="215" y="120" width="120" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+            <text x="275" y="139" text-anchor="middle" font-size="12.5" font-weight="700">EMPLOYEE</text>
+          </svg>
+        </div>
+        <div>
+          <p>To turn Q1's tree into an execution plan, the optimizer might choose:</p>
+          <ol>
+            <li><strong>Index search</strong> for <code>&sigma;<sub>Dname='Research'</sub></code> on <code>DEPARTMENT</code> (assuming an index on <code>Dname</code>).</li>
+            <li><strong>Index-based nested-loop join</strong> looping over the selected <code>DEPARTMENT</code> records and probing an index on <code>EMPLOYEE.Dno</code>.</li>
+            <li><strong>Scan of the JOIN result</strong> as input to the <code>PROJECT</code> operator.</li>
+          </ol>
+        </div>
+      </div>
+
+      <h3>Materialized vs. Pipelined Evaluation</h3>
+      <p>The execution plan must also decide how tuples move between consecutive operators:</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Materialized Evaluation</h4>
+          <p>The entire result of an operation is computed and <strong>physically stored on disk as a temporary relation</strong>, which the next operator then reads back from disk.</p>
+          <p><em>Q1 Example:</em> Compute the entire <code>JOIN</code> and write it to a temporary table on disk; then <code>PROJECT</code> reads that temporary table back to produce the final output.</p>
+          <p><strong>Drawback:</strong> Extra disk I/O to write intermediate results and read them back.</p>
+        </div>
+        <div class="card" style="border-color:#99f6e4;background:#f0fdfa;">
+          <h4 style="color:#0f766e;">Pipelined Evaluation (Preferred Whenever Feasible)</h4>
+          <p>As soon as an operation produces resulting tuples, they are <strong>forwarded directly through main-memory buffers</strong> to the next operator in the sequence.</p>
+          <p><em>Q1 Example:</em> Selected <code>DEPARTMENT</code> tuples go into a memory buffer &rarr; <code>JOIN</code> consumes them from that buffer &rarr; resulting joined tuples are immediately pipelined into <code>PROJECT</code>.</p>
+          <p><strong>Advantage:</strong> Eliminates disk I/O cost of writing intermediate results to disk and reading them back.</p>
+        </div>
+      </div>
+
+      <div class="svg-stage">
+        <svg viewBox="0 0 760 190" width="760" height="190" role="img" aria-label="Comparison of Materialized vs Pipelined Evaluation">
+          <!-- Materialized -->
+          <text x="16" y="24" font-size="13" font-weight="800" fill="#b45309">Materialized Evaluation (Disk Temp Files)</text>
+          <rect x="16" y="38" width="110" height="36" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="71" y="61" text-anchor="middle" font-size="12" font-weight="700">SELECT (&sigma;)</text>
+          <line x1="126" y1="56" x2="168" y2="56" stroke="#b45309" stroke-width="2" marker-end="url(#arrW)"/>
+          <rect x="172" y="36" width="108" height="40" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="226" y="53" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">Disk Temp 1</text>
+          <text x="226" y="68" text-anchor="middle" font-size="10" fill="#92400e">Write + Read I/O</text>
+          <line x1="280" y1="56" x2="322" y2="56" stroke="#b45309" stroke-width="2"/>
+          <rect x="326" y="38" width="100" height="36" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="376" y="61" text-anchor="middle" font-size="12" font-weight="700">JOIN (&#x22C8;)</text>
+          <line x1="426" y1="56" x2="468" y2="56" stroke="#b45309" stroke-width="2"/>
+          <rect x="472" y="36" width="108" height="40" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="526" y="53" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">Disk Temp 2</text>
+          <text x="526" y="68" text-anchor="middle" font-size="10" fill="#92400e">Write + Read I/O</text>
+          <line x1="580" y1="56" x2="622" y2="56" stroke="#b45309" stroke-width="2"/>
+          <rect x="626" y="38" width="114" height="36" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="683" y="61" text-anchor="middle" font-size="12" font-weight="700">PROJECT (&pi;)</text>
+
+          <!-- Divider -->
+          <line x1="16" y1="98" x2="740" y2="98" stroke="#e2e8f0" stroke-width="1.5"/>
+
+          <!-- Pipelined -->
+          <text x="16" y="122" font-size="13" font-weight="800" fill="#0f766e">Pipelined Evaluation (Direct Memory Buffer Stream &mdash; No Intermediate Disk I/O)</text>
+          <rect x="16" y="136" width="120" height="38" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="76" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">SELECT (&sigma;)</text>
+          <line x1="136" y1="155" x2="210" y2="155" stroke="#0f766e" stroke-width="2.5"/>
+          <rect x="212" y="141" width="90" height="28" rx="14" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.4"/>
+          <text x="257" y="159" text-anchor="middle" font-size="11" font-weight="700" fill="#134e4a">RAM Buffer</text>
+          <line x1="302" y1="155" x2="352" y2="155" stroke="#0f766e" stroke-width="2.5"/>
+          <rect x="354" y="136" width="110" height="38" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="409" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">JOIN (&#x22C8;)</text>
+          <line x1="464" y1="155" x2="516" y2="155" stroke="#0f766e" stroke-width="2.5"/>
+          <rect x="518" y="141" width="90" height="28" rx="14" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.4"/>
+          <text x="563" y="159" text-anchor="middle" font-size="11" font-weight="700" fill="#134e4a">RAM Buffer</text>
+          <line x1="608" y1="155" x2="632" y2="155" stroke="#0f766e" stroke-width="2.5"/>
+          <rect x="634" y="136" width="108" height="38" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="688" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">PROJECT (&pi;)</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4 ==================== -->
+    <section id="sec4">
+      <h2><span class="sec-num">4</span> Rewriting Nested Subqueries, Views, and Materialized Views <span class="slide-tag">Slides 19-19 to 19-25</span></h2>
+      <div class="bridge">
+        <strong>Beyond flat single-block queries:</strong> The tree heuristics and pipelining in Sections 2&ndash;3 work smoothly on a single <code>SELECT-FROM-WHERE</code> block. Real SQL queries, however, often embed <em>nested subqueries</em> inside <code>WHERE</code> or <code>FROM</code> clauses, or reference stored <em>views</em>&mdash;trapping the optimizer into inefficient block-by-block evaluation unless it rewrites the query first.
+      </div>
+
+      <h3 id="sec4-nested">4.1 Nested Subquery Optimization &amp; Unnesting (Slides 19-19 to 19-21)</h3>
+      <p><strong>Unnesting</strong> is the process of removing a nested subquery and converting the inner and outer queries into a single query block so the optimizer can use standard join algorithms and join orderings.</p>
+
+      <h4>Case 1: Uncorrelated Scalar Subquery (Slide 19-19)</h4>
+      <pre class="sql"><span class="kw">SELECT</span> E1.Fname, E1.Lname
+<span class="kw">FROM</span>   EMPLOYEE E1
+<span class="kw">WHERE</span>  E1.Salary = (<span class="kw">SELECT MAX</span>(Salary) <span class="kw">FROM</span> EMPLOYEE E2);</pre>
+      <p><strong>Evaluation strategy:</strong> Because the inner query does not reference <code>E1</code>, it is executed <em>first</em> to produce a single constant value <span class="math">M</span> (the maximum salary). Then the outer block runs with <code>Salary = M</code>. If an index exists on <code>Salary</code>, <span class="math">M</span> is read directly from the highest value in that index (or from the catalog if up-to-date), and the outer block uses that same index. If no index exists, linear search is required for both blocks.</p>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Typos &amp; Structural Note (Slide 19-19 &amp; Ch. 19 p. 702)</span>
+        Both the slide and textbook misspell <code>EMPLOYEE</code> as <code>EMLOYEE</code> (and the slide has <code>El.Lname</code> instead of <code>E1.Lname</code>). Also, although Slide 19-19 places the definition of <em>Unnesting</em> at the top of this slide, this first example is evaluated in two stages (compute scalar <span class="math">M</span>, then filter outer block) rather than being unnested into a join; true unnesting is shown in Cases 2 and 3 below.
+      </div>
+
+      <h4>Case 2: Correlated <code>EXISTS</code> Subquery &rarr; Inner Join (Slide 19-20)</h4>
+      <p>A <strong>correlated subquery</strong> is one where the inner query references the outer query via one or more variables (acting like a function called for each outer tuple):</p>
+      <div class="grid-2">
+        <div>
+          <p><strong>Original Correlated Query:</strong></p>
+          <pre class="sql"><span class="kw">SELECT</span> Fname, Lname, Salary
+<span class="kw">FROM</span>   EMPLOYEE E
+<span class="kw">WHERE EXISTS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> DEPARTMENT D
+  <span class="kw">WHERE</span> D.Dnumber = E.Dno
+    <span class="kw">AND</span> D.Zipcode = 30332
+);</pre>
+        </div>
+        <div>
+          <p><strong>Unnested Single-Block Query (JOIN):</strong></p>
+          <pre class="sql"><span class="kw">SELECT</span> Fname, Lname, Salary
+<span class="kw">FROM</span>   EMPLOYEE E, DEPARTMENT D
+<span class="kw">WHERE</span>  D.Dnumber = E.Dno
+  <span class="kw">AND</span>  D.Zipcode = 30332;</pre>
+        </div>
+      </div>
+      <p><strong>Why unnest?</strong> The <em>na&iuml;ve strategy</em> evaluates the inner subquery once for every tuple of the outer relation <code>EMPLOYEE</code>, which is very inefficient. Converting it into a single-block <code>JOIN</code> lets the optimizer pick the best join algorithm. <strong>Why is inner join valid here?</strong> Because <code>D.Dnumber</code> is unique and the condition is an equi-join, guaranteeing that each <code>EMPLOYEE</code> tuple matches <em>at most one</em> <code>DEPARTMENT</code> tuple (no duplicate rows created).</p>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Typo (Slide 19-20 &amp; Ch. 19 p. 703)</span>
+        Both the slide and textbook accidentally print a doubled keyword: <code>WHERE WHERE D.Dnumber = E.Dno...</code>. Only a single <code>WHERE</code> is valid SQL.
+      </div>
+
+      <h4>Case 3: <code>IN</code> / <code>ANY</code> Subquery &rarr; Semi-Join (Slide 19-21)</h4>
+      <p>Queries with a nested subquery connected by <code>IN</code> (equivalent to <code>=ANY</code>) or <code>ANY</code> can always be converted into a single-block query. An alternate technique is creating temporary result tables from subqueries and joining them. Consider:</p>
+      <pre class="sql"><span class="kw">SELECT COUNT</span>(*)
+<span class="kw">FROM</span>   DEPARTMENT D
+<span class="kw">WHERE</span>  D.Dnumber <span class="kw">IN</span> (<span class="kw">SELECT</span> E.Dno <span class="kw">FROM</span> EMPLOYEE E <span class="kw">WHERE</span> E.Salary &gt; 200000);</pre>
+      <p>The optimizer has two options: (1) evaluate the nested subquery for each outer tuple (inefficient), or (2) unnest the subquery using a <strong>semi-join</strong>.</p>
+      <div class="callout callout-purple">
+        <span class="callout-title">Exam Question Directly From Slide 19-21: Why can't an inner join be used here?</span>
+        In an inner join, a single <code>DEPARTMENT</code> tuple can match <strong>multiple</strong> <code>EMPLOYEE</code> tuples (if more than one employee in that department earns &gt; 200,000), duplicating that department row and making <code>COUNT(*)</code> <strong>wrong</strong> (too high). A nested <code>IN</code> subquery acts purely as a <em>filter</em>: it can never produce more rows than exist in <code>DEPARTMENT</code>. A <strong>semi-join</strong> simulates this exact behavior by returning each matching outer tuple at most once.
+      </div>
+
+      <h3 id="sec4-views">4.2 Subquery (View) Merging Transformation (Slides 19-22 to 19-23)</h3>
+      <p>When a subquery appears in the <code>FROM</code> clause, it defines a derived relation called an <strong>inline view</strong>. Similarly, an <strong>actual (predefined) view</strong> defined earlier as a query may be referenced in a new query. In both cases, <strong>view-merging</strong> (or <strong>subquery merging</strong>) merges the tables inside the view directly into the outer query block.</p>
+
+      <div class="grid-2">
+        <div>
+          <p><strong>Before View Merging (Inline View <code>V</code>):</strong></p>
+          <pre class="sql"><span class="kw">SELECT</span> E.Ln, V.Addr, V.Phone
+<span class="kw">FROM</span> EMP E, (
+  <span class="kw">SELECT</span> D.Dno, D.Dname, B.Addr, B.Phone
+  <span class="kw">FROM</span> DEPT D, BLDG B
+  <span class="kw">WHERE</span> D.Bldg_id = B.Bldg_id
+) V
+<span class="kw">WHERE</span> V.Dno = E.Dno <span class="kw">AND</span> E.Fn = <span class="str">"John"</span>;</pre>
+        </div>
+        <div>
+          <p><strong>After View Merging (Single Flat Block):</strong></p>
+          <pre class="sql"><span class="kw">SELECT</span> E.Ln, B.Addr, B.Phone
+<span class="kw">FROM</span> EMP E, DEPT D, BLDG B
+<span class="kw">WHERE</span> D.Bldg_id = B.Bldg_id
+  <span class="kw">AND</span> D.Dno = E.Dno
+  <span class="kw">AND</span> E.Fn = <span class="str">"John"</span>;</pre>
+        </div>
+      </div>
+      <p><strong>Why merging wins:</strong> Without merging, the optimizer may materialize <code>V</code> first, restricting join-order choices (only <code>E,V</code> or <code>V,E</code> with <code>D,B</code> or <code>B,D</code> &rarr; 4 plans) and preventing index-based nested-loop joins on <code>E, V</code> because temporary relation <code>V</code> has no index on <code>Dno</code>. After merging, all three base tables sit in one <code>FROM</code> clause, opening more join orders and allowing indexes on <code>DEPT.Dno</code> and <code>BLDG.Bldg_id</code> to be used.</p>
+      <div class="callout callout-warn">
+        <span class="callout-title">Minor Textbook Arithmetic Note (Ch. 19 p. 705 vs. Table 19.1)</span>
+        When describing the merged 3-table query, the textbook writes "affording <em>eight</em> possible join orders." By Table 19.1 (Section 7 below), 3 tables actually have <span class="math">3! = 6</span> left-deep join orders (and 12 bushy join trees), not 8. The conceptual takeaway&mdash;more join orders and index access&mdash;still stands.
+      </div>
+      <ul>
+        <li><strong>Simple views</strong> (containing only select-project-join operations) can <em>always</em> undergo view-merging.</li>
+        <li><strong>Complex views</strong> (involving <code>DISTINCT</code>, <code>OUTER JOIN</code>, <code>AGGREGATION</code>, or <code>GROUP BY</code>) cannot always be merged blindly.</li>
+        <li><strong><code>GROUP-BY</code> view-merging trade-off (Slide 19-23):</strong>
+          <ul>
+            <li><em>Delaying <code>GROUP BY</code></em> (merging) until after joins reduces the data entering <code>GROUP BY</code> when the joins have <strong>low join selectivity</strong> (filter out many rows).</li>
+            <li><em>Performing <code>GROUP BY</code> early</em> (not merging) reduces the data entering subsequent joins if grouping dramatically collapses row counts.</li>
+            <li>Therefore, the optimizer decides whether to merge <code>GROUP-BY</code> views based on <strong>estimated costs</strong>.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3 id="sec4-mat">4.3 Materialized Views &amp; Incremental View Maintenance (Slides 19-24 to 19-25)</h3>
+      <p>A normal view is just a stored query definition, whereas a <strong>materialized view</strong> physically stores the <em>results</em> of that query (either temporarily for repeated queries or permanently). Reading a precomputed materialized view avoids recomputing expensive joins or aggregations from scratch.</p>
+      <p><strong>The new problem:</strong> Whenever an underlying base table is updated (insert, delete, or modify), recomputing the entire materialized view from scratch is prohibitively costly. The solution is <strong>Incremental View Maintenance (IVM)</strong>: updating the materialized view incrementally by computing only the net change caused by the base-table changes since the last update. (A <em>modification</em> is handled as deleting the old tuple followed by inserting the new tuple.)</p>
+      <p>Per Slide 19-25 ("Please refer to textbook for details and examples"), here are the five incremental maintenance approaches for a view <span class="math">V</span> (instance <span class="math">v</span>) over relations <span class="math">R, S</span> (instances <span class="math">r, s</span>), with inserted tuples <span class="math">r<sub>i</sub></span> and deleted tuples <span class="math">r<sub>d</sub></span>:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>View Operation</th><th>On Insert (<span class="math">r<sub>i</sub></span>)</th><th>On Delete (<span class="math">r<sub>d</sub></span>)</th><th>Key Extra Mechanism</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Join</strong><br><span class="math">v<sub>old</sub> = r &#x22C8; s</span></td>
+              <td><span class="math">v<sub>new</sub> = (r &#x22C8; s) &cup; (r<sub>i</sub> &#x22C8; s)</span></td>
+              <td><span class="math">v<sub>new</sub> = (r &#x22C8; s) &minus; (r<sub>d</sub> &#x22C8; s)</span></td>
+              <td>Symmetric expressions apply when <span class="math">s</span> has inserts or deletes.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Selection</strong><br><span class="math">V = &sigma;<sub>C</sub>(R)</span></td>
+              <td><span class="math">v<sub>new</sub> = v<sub>old</sub> &cup; &sigma;<sub>C</sub>(r<sub>i</sub>)</span></td>
+              <td><span class="math">v<sub>new</sub> = v<sub>old</sub> &minus; &sigma;<sub>C</sub>(r<sub>d</sub>)</span></td>
+              <td>Only filter the delta tuples <span class="math">r<sub>i</sub></span> or <span class="math">r<sub>d</sub></span>.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Projection</strong><br><span class="math">V = &pi;<sub>L</sub>(R)</span></td>
+              <td>If projected tuple exists in <span class="math">v</span>, increment its <code>count</code>; otherwise insert it with <code>count = 1</code>.</td>
+              <td>Decrement tuple's <code>count</code>; drop tuple from <span class="math">v</span> <em>only when <code>count</code> reaches 0</em>.</td>
+              <td>Must store a <strong>count</strong> per view tuple (needed because multiple base tuples can project to the same view tuple; works for both <code>DISTINCT</code> and multiset projection).</td>
+            </tr>
+            <tr>
+              <td><strong>4. Intersection</strong><br><span class="math">V = R &cap; S</span></td>
+              <td>Check if <span class="math">r<sub>i</sub></span> exists in <span class="math">s</span>; if yes, insert into <span class="math">v</span>, else do nothing.</td>
+              <td>Check if <span class="math">r<sub>d</sub></span> exists in <span class="math">v</span>; if yes, remove from <span class="math">v</span>.</td>
+              <td>Requires membership check against <span class="math">s</span> (on insert) or <span class="math">v</span> (on delete).</td>
+            </tr>
+            <tr>
+              <td><strong>5. Aggregation (GROUP BY)</strong><br><span class="math"><sub>G</sub>&#x2131;<sub>agg(A)</sub>(R)</span></td>
+              <td>
+                <strong>Count:</strong> if <span class="math">g<sub>1</sub></span> exists, <code>count+1</code>; else insert <span class="math">&lt;g<sub>1</sub>, 1&gt;</span>.<br>
+                <strong>Sum:</strong> if <span class="math">g<sub>1</sub></span> exists, <code>sum+x<sub>1</sub></code>, <code>count+1</code>; else insert <span class="math">&lt;g<sub>1</sub>, x<sub>1</sub>&gt;</span>, <code>count=1</code>.<br>
+                <strong>Average:</strong> maintain both <code>sum</code> &amp; <code>count</code>; compute <code>sum/count</code>.<br>
+                <strong>Max (Min sym.):</strong> if <span class="math">R.A &le; max</span>, only <code>count+1</code>; if <span class="math">R.A &gt; max</span>, set <code>max=R.A</code> &amp; <code>count+1</code>.
+              </td>
+              <td>
+                <strong>Count:</strong> <code>count-1</code>; if 0, remove group.<br>
+                <strong>Sum:</strong> if <code>count=1</code>, remove group; else <code>count-1</code> &amp; <code>sum-x<sub>1</sub></code>.<br>
+                <strong>Average:</strong> update <code>sum</code> &amp; <code>count</code>, recompute <code>sum/count</code>.<br>
+                <strong>Max (Min sym.):</strong> if <span class="math">R.A &lt; max</span>, <code>count-1</code>. If <span class="math">R.A = max</span>, <code>count-1</code>; if 0 remove group, else <strong>recompute new max</strong> from base table (expensive!).
+              </td>
+              <td>Always track <code>count</code> per group so empty groups are removed; <code>Average</code> needs <code>sum+count</code>; deleting the current <code>Max</code>/<code>Min</code> forces full group recomputation.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- INTERACTIVE WIDGET 3: Incremental View Maintenance Stepper -->
+      <div class="widget">
+        <div class="widget-header">
+          <span class="widget-title">Interactive Step-Through: Incremental View Maintenance (Projection &amp; Aggregation)</span>
+          <div class="widget-controls">
+            <button class="btn btn-secondary active-tab" id="ivmModeProj" type="button">Projection (Textbook Ex.)</button>
+            <button class="btn btn-secondary" id="ivmModeAgg" type="button">Aggregation (Sum/Avg/Max)</button>
+            <button class="btn btn-secondary" id="ivmPrev" type="button">&larr; Back</button>
+            <span class="step-indicator" id="ivmStepLabel">Step 0 / 3</span>
+            <button class="btn" id="ivmNext" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div id="ivmContent"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 5 ==================== -->
+    <section id="sec5">
+      <h2><span class="sec-num">5</span> Cost-Based Optimization, Catalog Information, and Histograms <span class="slide-tag">Slides 19-26 to 19-30</span></h2>
+      <div class="bridge">
+        <strong>Why heuristics aren't enough:</strong> As <code>GROUP-BY</code> view-merging and algorithm selection just revealed, heuristics cannot always tell which equivalent plan is actually faster. The optimizer therefore estimates and compares quantitative execution costs for competing strategies and selects the plan with the <strong>lowest cost estimate</strong>.
+      </div>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Slide Typo (Slides 19-26, 19-27, 19-28)</span>
+        The headers on these three slides read <em>"Use of <strong>Selectives</strong> in Cost-Based Optimization"</em> instead of <strong>Selectivities</strong> (as in Textbook Section 19.3).
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Interpreted Queries</h4>
+          <p>The entire parsing, optimization, and execution process happens at <strong>runtime</strong>. Exhaustive cost estimation would slow down response time, so <strong>partial, less time-consuming optimization</strong> works better.</p>
+        </div>
+        <div class="card">
+          <h4>Compiled Queries</h4>
+          <p>Optimization runs once at <strong>compile time</strong>, and the resulting execution code is stored and reused directly at runtime. Therefore, <strong>full-scale cost-based optimization</strong> is appropriate.</p>
+        </div>
+      </div>
+
+      <h3>Core Mechanics of Cost-Based Optimization (Slide 19-27)</h3>
+      <ul>
+        <li>For a given query subexpression, multiple equivalence rules may apply in a cascade with no definitive convergence, so exhaustive expansion is space-prohibitive.</li>
+        <li>Space and time requirements are reduced to a quantitative <strong>cost metric</strong> to compare alternatives fairly.</li>
+        <li><strong>Search strategies</strong> retain the cheapest alternatives and <strong>prune</strong> costlier ones.</li>
+        <li>Optimization typically operates over a single <strong>query block</strong> (choosing table/index access paths, join permutations, join methods, group-by methods, etc.). Optimizing across multiple query blocks simultaneously&mdash;<strong>global query optimization</strong>&mdash;is much more difficult.</li>
+      </ul>
+
+      <h3>Five Cost Components for Query Execution (Slide 19-28)</h3>
+      <ol>
+        <li><strong>Access cost to secondary storage (Disk I/O):</strong> Cost of reading/writing data blocks between disk and memory buffers. Depends on file organization, ordering, hashing, indexes, and block allocation strategy (contiguous vs. scattered). <em>For large databases, simple cost models focus solely on disk block transfers because assigning weights across all five components is difficult.</em></li>
+        <li><strong>Disk storage cost:</strong> Cost of storing intermediate files on disk.</li>
+        <li><strong>Computation cost (CPU):</strong> In-memory operations on records in buffers (searching, sorting, merging, computing field values). Dominant for small in-memory databases.</li>
+        <li><strong>Memory usage cost:</strong> Number of main-memory buffers required during execution.</li>
+        <li><strong>Communication cost:</strong> Transferring the query, tables, and results across a network (especially in distributed databases).</li>
+      </ol>
+
+      <h3 id="sec5-catalog">DBMS Catalog Information &amp; Histograms (Slides 19-29 to 19-30)</h3>
+      <p>To compute cost estimates, the optimizer reads statistical metadata stored in the <strong>DBMS catalog</strong>:</p>
+      <ul>
+        <li><strong>File size:</strong> number of records (<span class="math">r</span>), average record size (<span class="math">R</span>), number of file blocks (<span class="math">b</span>), and blocking factor (<span class="math">bfr</span>).</li>
+        <li><strong>File organization:</strong> unordered, ordered, or having a primary index, clustering index, or hashed key.</li>
+        <li><strong>Multilevel indexes:</strong> indexing attributes, number of index levels (<span class="math">x</span>), and first-level index blocks (<span class="math">b<sub>I1</sub></span>).</li>
+        <li><strong>Number of distinct values:</strong> <span class="math">NDV(A, R)</span> for attribute <span class="math">A</span> in relation <span class="math">R</span>.</li>
+        <li><strong>Attribute selectivity (<span class="math">sl</span>):</strong> fraction of records satisfying an equality condition on the attribute, which yields <strong>selection cardinality</strong> <span class="math">s = sl &times; r</span> (average number of matching records).</li>
+      </ul>
+      <p><strong>Why stale statistics are acceptable:</strong> Updating the catalog on every insert/delete creates high overhead. Slightly outdated catalog values are acceptable because they are used only for <em>cost estimation</em>, not exact query results.</p>
+
+      <p><strong>Histograms (Slide 19-30):</strong> Without distribution data, the optimizer must assume attribute values are <em>uniformly distributed</em> between low and high values&mdash;an assumption that rarely holds. RDBMSs therefore store <strong>histograms</strong> (tables/structures dividing an attribute's range into <strong>buckets</strong> and recording the number of records per bucket) for important attributes. Common types include <em>equi-width</em> (equal subranges) and <em>equi-height</em> (roughly equal record counts per bucket; generally preferred because uniformity holds better inside each bucket). Figure 19.4 below (reproduced from Slide 19-30) shows a custom 5-bucket salary histogram on <code>EMPLOYEE</code> (neither equi-width nor equi-height):</p>
+
+      <div class="svg-stage">
+        <svg viewBox="0 0 600 250" width="600" height="250" role="img" aria-label="Histogram of Salary in EMPLOYEE">
+          <!-- Axes -->
+          <line x1="75" y1="20" x2="75" y2="200" stroke="#334155" stroke-width="2"/>
+          <line x1="75" y1="200" x2="570" y2="200" stroke="#334155" stroke-width="2"/>
+          <!-- Y-axis grid & labels (0 to 700, 180px height => 0.257px per emp) -->
+          <g font-size="11" fill="#475569" text-anchor="end">
+            <text x="67" y="204">0</text>
+            <line x1="75" y1="174" x2="570" y2="174" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="178">100</text>
+            <line x1="75" y1="149" x2="570" y2="149" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="153">200</text>
+            <line x1="75" y1="123" x2="570" y2="123" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="127">300</text>
+            <line x1="75" y1="97" x2="570" y2="97" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="101">400</text>
+            <line x1="75" y1="71" x2="570" y2="71" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="75">500</text>
+            <line x1="75" y1="46" x2="570" y2="46" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="50">600</text>
+            <line x1="75" y1="20" x2="570" y2="20" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="67" y="24">700</text>
+          </g>
+          <!-- Y-axis title -->
+          <text x="20" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a" transform="rotate(-90 20 110)">No. of Employees</text>
+          <!-- Bars -->
+          <rect x="102" y="122" width="54" height="78" fill="#3b82f6" rx="3"/>
+          <text x="129" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">~305</text>
+          <text x="129" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">30k&ndash;40k</text>
+
+          <rect x="196" y="70" width="54" height="130" fill="#2563eb" rx="3"/>
+          <text x="223" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">~505</text>
+          <text x="223" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">40k&ndash;70k</text>
+
+          <rect x="290" y="128" width="54" height="72" fill="#3b82f6" rx="3"/>
+          <text x="317" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">~280</text>
+          <text x="317" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">70k&ndash;120k</text>
+
+          <rect x="384" y="159" width="54" height="41" fill="#60a5fa" rx="3"/>
+          <text x="411" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">~160</text>
+          <text x="411" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">120k&ndash;200k</text>
+
+          <rect x="478" y="174" width="54" height="26" fill="#93c5fd" rx="3"/>
+          <text x="505" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">~100</text>
+          <text x="505" y="218" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">200k&ndash;500k</text>
+
+          <text x="322" y="242" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Salary (Histogram of EMPLOYEE)</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 6 ==================== -->
+    <section id="sec6">
+      <h2><span class="sec-num">6</span> Cost Functions for SELECT and JOIN Operations <span class="slide-tag">Slides 19-31 to 19-40</span></h2>
+      <div class="bridge">
+        <strong>Turning catalog statistics into I/O counts:</strong> Now that we know what statistics the catalog stores, the optimizer plugs them into explicit disk-block-transfer cost formulas (ignoring CPU and storage costs) to score every candidate algorithm for <code>SELECT</code> and <code>JOIN</code>.
+      </div>
+
+      <h3>Standard Notation (Slide 19-31)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Symbol</th><th>Meaning</th><th>Symbol</th><th>Meaning</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="math">C<sub>Si</sub></span></td><td>Cost of selection method <span class="math">S<sub>i</sub></span> in block accesses</td><td><span class="math">sl<sub>A</sub></span></td><td>Selectivity of attribute <span class="math">A</span> for a given condition</td></tr>
+            <tr><td><span class="math">r<sub>X</sub></span> (or <span class="math">r</span>, <span class="math">|X|</span>)</td><td>Number of records (tuples) in relation <span class="math">X</span></td><td><span class="math">s<sub>A</sub></span> (or <span class="math">s</span>)</td><td>Selection cardinality of <span class="math">A</span> (<span class="math">= sl<sub>A</sub> &times; r</span>)</td></tr>
+            <tr><td><span class="math">b<sub>X</sub></span> (or <span class="math">b</span>)</td><td>Number of disk blocks occupied by relation <span class="math">X</span></td><td><span class="math">x<sub>A</sub></span> (or <span class="math">x</span>)</td><td>Number of levels in the index on attribute <span class="math">A</span></td></tr>
+            <tr><td><span class="math">bfr<sub>X</sub></span> (or <span class="math">bfr</span>)</td><td>Blocking factor (records per block) in relation <span class="math">X</span></td><td><span class="math">b<sub>I1A</sub></span></td><td>Number of first-level index blocks on <span class="math">A</span> <em>(Flag: Slide 19-31 prints <code>b11A</code>; textbook's <span class="math">b<sub>I1A</sub></span> is correct)</em></td></tr>
+            <tr><td><span class="math">NDV(A, X)</span></td><td colspan="3">Number of distinct values of attribute <span class="math">A</span> in relation <span class="math">X</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="sec6-select">6.1 Cost Functions for SELECT (S1&ndash;S8) (Slides 19-32 to 19-35)</h3>
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Formula Notation (Slide 19-32)</span>
+        Slide 19-32 prints <code>[s/bfr]</code> (square brackets) in <strong>S2</strong> instead of the ceiling function <span class="math">&lceil;s/bfr&rceil;</span> (as in the textbook). The ceiling is necessary because even a partially filled data block requires a full disk block read.
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Method</th><th>Access Path / Condition</th><th>Cost Formula (Block Accesses)</th><th>Why This Formula Holds</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>S1</strong><br>Linear search</td>
+              <td>Brute force scan:<br>&bull; Nonkey / all matches (<span class="math">S1a</span>)<br>&bull; Equality on key (<span class="math">S1b</span>)</td>
+              <td><span class="math">C<sub>S1a</sub> = b</span><br><span class="math">C<sub>S1b</sub> = b / 2</span> (if found; <span class="math">b</span> if absent)</td>
+              <td>Must inspect all <span class="math">b</span> blocks to find every match; for a unique key, search stops as soon as the 1 record is found (half the file on average).</td>
+            </tr>
+            <tr>
+              <td><strong>S2</strong><br>Binary search</td>
+              <td>File ordered on selection attribute</td>
+              <td><span class="math">C<sub>S2</sub> = log<sub>2</sub> b + &lceil;s / bfr&rceil; &minus; 1</span><br>(Reduces to <span class="math">log<sub>2</sub> b</span> for key, <span class="math">s=1</span>)</td>
+              <td><span class="math">log<sub>2</sub> b</span> blocks locate the first matching block; remaining <span class="math">s</span> contiguous records span <span class="math">&lceil;s/bfr&rceil; &minus; 1</span> additional blocks.</td>
+            </tr>
+            <tr>
+              <td><strong>S3a</strong><br>Primary index</td>
+              <td>Equality on key (single record)</td>
+              <td><span class="math">C<sub>S3a</sub> = x + 1</span></td>
+              <td>Traverse 1 block at each of the <span class="math">x</span> index levels, plus 1 disk block from the data file.</td>
+            </tr>
+            <tr>
+              <td><strong>S3b</strong><br>Hash key</td>
+              <td>Equality on hash key (single record)</td>
+              <td><span class="math">C<sub>S3b</sub> = 1</span><br>(2 for extendible hashing)</td>
+              <td>Hash function maps directly to the bucket block (1 access for static/linear hashing).</td>
+            </tr>
+            <tr>
+              <td><strong>S4</strong><br>Ordering index</td>
+              <td>Range (<code>&gt;, &gt;=, &lt;, &lt;=</code>) on key field</td>
+              <td><span class="math">C<sub>S4</sub> = x + b / 2</span></td>
+              <td><span class="math">x</span> index blocks find the boundary record; roughly half the ordered file (<span class="math">b/2</span> blocks) satisfies the inequality (very rough; histograms refine it).</td>
+            </tr>
+            <tr>
+              <td><strong>S5</strong><br>Clustering index</td>
+              <td>Equality on nonkey clustering field</td>
+              <td><span class="math">C<sub>S5</sub> = x + &lceil;s / bfr&rceil;</span></td>
+              <td><span class="math">x</span> index blocks locate the first block of the cluster; all <span class="math">s</span> matching records sit together in <span class="math">&lceil;s/bfr&rceil;</span> contiguous blocks.</td>
+            </tr>
+            <tr>
+              <td><strong>S6</strong><br>Secondary index (<span class="math">B<sup>+</sup></span>-tree)</td>
+              <td>&bull; Key equality (<span class="math">S6a</span>)<br>&bull; Nonkey equality (<span class="math">S6a</span>)<br>&bull; Range query (<span class="math">S6b</span>)</td>
+              <td>Key: <span class="math">C<sub>S6a</sub> = x + 1</span><br>Nonkey: <span class="math">C<sub>S6a</sub> = x + 1 + s</span> (worst case)<br>Range: <span class="math">C<sub>S6b</sub> = x + b<sub>I1</sub>/2 + r/2</span></td>
+              <td>Because a secondary index is <em>nonclustering</em>, each of the <span class="math">s</span> records may reside on a different disk block (+1 accounts for the record-pointer block). Range scans hit half the leaf index blocks (<span class="math">b<sub>I1</sub>/2</span>) plus up to <span class="math">r/2</span> scattered data blocks (very costly!).</td>
+            </tr>
+            <tr>
+              <td><strong>S7</strong><br>Conjunctive selection</td>
+              <td><code>c1 AND c2 AND &hellip;</code></td>
+              <td>Cost of chosen S1&ndash;S6 method, OR index pointer intersection</td>
+              <td>Either retrieve via one condition (S1&ndash;S6) and filter remaining conditions in memory buffers, <em>or</em> search multiple indexes to get record-pointer (RID) sets, intersect them in memory, and fetch only qualifying records.</td>
+            </tr>
+            <tr>
+              <td><strong>S8</strong><br>Composite index</td>
+              <td>Conjunctive selection matching composite index</td>
+              <td>Same as <strong>S3a</strong>, <strong>S5</strong>, or <strong>S6a</strong></td>
+              <td>Depends on whether the composite index is primary, clustering, or secondary.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="sec6-join">6.2 Cost Functions for JOIN (J1&ndash;J4, Semi-Join &amp; Anti-Join) (Slides 19-36 to 19-40)</h3>
+      <p>Every join cost formula must include the cost of writing the resulting join file, so we first estimate its size using <strong>join selectivity (<span class="math">js</span>)</strong> and <strong>join cardinality (<span class="math">jc</span>)</strong>:</p>
+      <div class="formula-box">
+        js = |R &#x22C8;<sub>c</sub> S| / |R &times; S| = |R &#x22C8;<sub>c</sub> S| / (|R| &times; |S|) &nbsp;&nbsp;&nbsp; (0 &le; js &le; 1)<br>
+        Simple estimate for R.A = S.B: &nbsp; js = 1 / max( NDV(A, R), NDV(B, S) )<br>
+        Join cardinality: &nbsp; jc = |R &#x22C8;<sub>c</sub> S| = js &times; |R| &times; |S|
+      </div>
+      <ul>
+        <li><strong>Special key cases for <span class="math">R.A = S.B</span>:</strong> If <span class="math">A</span> is a key of <span class="math">R</span>, each <span class="math">S</span> tuple matches at most one <span class="math">R</span> tuple, so <span class="math">|R &#x22C8;<sub>c</sub> S| &le; |S|</span> (and <span class="math">js &le; 1/|R|</span>; if <span class="math">B</span> is a <code>NOT NULL</code> foreign key referencing <span class="math">A</span>, <span class="math">js = 1/|R|</span>). Symmetrically, if <span class="math">B</span> is a key of <span class="math">S</span>, <span class="math">|R &#x22C8;<sub>c</sub> S| &le; |R|</span>.</li>
+      </ul>
+
+      <p>For <span class="math">R &#x22C8;<sub>A=B</sub> S</span> where <span class="math">R</span> has <span class="math">b<sub>R</sub></span> blocks, <span class="math">S</span> has <span class="math">b<sub>S</sub></span> blocks, and the result has blocking factor <span class="math">bfr<sub>RS</sub></span> (writing output takes <span class="math">(js &times; |R| &times; |S|) / bfr<sub>RS</sub></span> blocks):</p>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Error in Slide 19-37 (J1 Cost Formula Explanation)</span>
+        Slide 19-37 states: <em>"2<sup>nd</sup> term is the cost of writing the resulting file to disk."</em> <strong>This is incorrect.</strong> As confirmed by the textbook (p. 718), the <strong>3<sup>rd</sup> (last) term</strong> <span class="math">((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span> is the cost of writing the resulting file to disk. The 2<sup>nd</sup> term <span class="math">(b<sub>R</sub> &times; b<sub>S</sub>)</span> is the cost of scanning all <span class="math">b<sub>S</sub></span> blocks of the inner relation <span class="math">S</span> once for each block of the outer relation <span class="math">R</span>.
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Join Algorithm</th><th>Cost Formula (Block Accesses)</th><th>How It Works &amp; Why</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>J1: Nested-loop join</strong><br>(<span class="math">R</span> = outer loop)</td>
+              <td>
+                <strong>3 buffers:</strong><br><span class="math">C<sub>J1</sub> = b<sub>R</sub> + (b<sub>R</sub> &times; b<sub>S</sub>) + ((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span><br>
+                <strong><span class="math">n<sub>B</sub></span> buffers:</strong><br><span class="math">C<sub>J1</sub> = b<sub>R</sub> + (&lceil;b<sub>R</sub> / (n<sub>B</sub> &minus; 2)&rceil; &times; b<sub>S</sub>) + ((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span>
+              </td>
+              <td>1 buffer holds the current inner block of <span class="math">S</span>, 1 holds output results, leaving <span class="math">n<sub>B</sub> &minus; 2</span> buffers to hold chunks of outer relation <span class="math">R</span>. Inner file <span class="math">S</span> is scanned once per chunk of <span class="math">R</span>.</td>
+            </tr>
+            <tr>
+              <td><strong>J2: Index-based nested-loop join</strong><br>(secondary index on <span class="math">S.B</span>)</td>
+              <td><span class="math">C<sub>J2a</sub> = b<sub>R</sub> + (|R| &times; (x<sub>B</sub> + 1 + s<sub>B</sub>)) + ((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span></td>
+              <td>Read <span class="math">R</span> (<span class="math">b<sub>R</sub></span> blocks). For every record <span class="math">s</span> in <span class="math">R</span> (<span class="math">|R|</span> times), probe the secondary index on <span class="math">S.B</span> (cost <span class="math">x<sub>B</sub> + 1 + s<sub>B</sub></span>) to fetch matching <span class="math">t</span> where <span class="math">t[B] = s[A]</span>.</td>
+            </tr>
+            <tr>
+              <td><strong>J3: Sort-merge join</strong></td>
+              <td><span class="math">C<sub>J3a</sub> = b<sub>R</sub> + b<sub>S</sub> + ((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span><br><em>(+ sorting cost if files are unsorted)</em></td>
+              <td>If both files are already sorted on join attributes, a single coordinated scan reads each file once (<span class="math">b<sub>R</sub> + b<sub>S</sub></span>).</td>
+            </tr>
+            <tr>
+              <td><strong>J4: Partition-hash join</strong></td>
+              <td><span class="math">C<sub>J4</sub> = 3 &times; (b<sub>R</sub> + b<sub>S</sub>) + ((js &times; |R| &times; |S|) / bfr<sub>RS</sub>)</span></td>
+              <td>Hash <span class="math">R.A</span> and <span class="math">S.B</span> with the same hash function <span class="math">h</span> into matching partitions: read both (1&times;), write partitions (2&times;), read partitions back to join (3&times;).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Semi-Join vs. Anti-Join Selectivity &amp; Cardinality (Slides 19-39 to 19-40)</h4>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Semi-Join (from <code>IN</code> unnesting)</h4>
+          <pre class="sql"><span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> T1
+<span class="kw">WHERE</span> T1.X <span class="kw">IN</span> (<span class="kw">SELECT</span> T2.Y <span class="kw">FROM</span> T2);
+<span class="cm">-- Unnested (nonstandard notation S=):</span>
+<span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> T1, T2
+<span class="kw">WHERE</span> T1.X S= T2.Y;</pre>
+          <div class="formula-box" style="margin-bottom:0;">
+            js = MIN( 1, NDV(Y, T2) / NDV(X, T1) )<br>
+            jc = |T1| &times; js
+          </div>
+        </div>
+        <div class="card">
+          <h4>Anti-Join (from <code>NOT IN</code> unnesting)</h4>
+          <pre class="sql"><span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> T1
+<span class="kw">WHERE</span> T1.X <span class="kw">NOT IN</span> (<span class="kw">SELECT</span> T2.Y <span class="kw">FROM</span> T2);
+<span class="cm">-- Unnested (nonstandard notation A=):</span>
+<span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> T1, T2
+<span class="kw">WHERE</span> T1.X A= T2.Y;</pre>
+          <div class="formula-box" style="margin-bottom:6px;">
+            js = 1 &minus; MIN( 1, NDV(T2.y) / NDV(T1.x) )<br>
+            jc = |T1| &times; js
+          </div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:0;"><em>Note (Textbook p. 720):</em> Both <code>T1.X</code> and <code>T2.Y</code> must be non-null for <code>NOT IN</code> to unnest safely into anti-join.</p>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE WIDGET 4: SELECT & JOIN Cost Calculator -->
+      <div class="widget">
+        <div class="widget-header">
+          <span class="widget-title">Interactive Cost Formula Explorer: Compare SELECT (S1&ndash;S6) &amp; JOIN (J1&ndash;J4)</span>
+          <div class="widget-controls">
+            <button class="btn btn-secondary active-tab" id="calcTabSel" type="button">SELECT Costs</button>
+            <button class="btn btn-secondary" id="calcTabJoin" type="button">JOIN Costs</button>
+          </div>
+        </div>
+        <div class="widget-body" id="calcBody"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 7 ==================== -->
+    <section id="sec7">
+      <h2><span class="sec-num">7</span> Multirelation Join Ordering, Physical Optimization, and Full Q2 Walkthrough <span class="slide-tag">Slides 19-41 to 19-47</span></h2>
+      <div class="bridge">
+        <strong>From one join to many joins:</strong> Section 6 gave us cost formulas for a single selection or a single binary join. Once a query block joins <span class="math">n</span> relations, however, the optimizer faces a combinatorial explosion of possible join trees&mdash;so it must prune tree shapes, pick a physical search direction, and combine every cost formula into one end-to-end plan.
+      </div>
+
+      <h3 id="sec7-trees">7.1 Multirelation Queries &amp; Join Tree Shapes (Slides 19-41 to 19-43)</h3>
+      <p>A query block joining <span class="math">n</span> relations has <span class="math">n!</span> left-deep join orders (including Cartesian products) and far more unconstrained trees. To keep optimization tractable, optimizers prune the search space by restricting join trees to specific shapes:</p>
+      <ul>
+        <li><strong>Left-deep join tree:</strong> a binary tree in which the <strong>right child of every non-leaf node</strong> is always a base relation.</li>
+        <li><strong>Right-deep join tree:</strong> a binary tree in which the <strong>left child of every non-leaf node</strong> is always a base relation.</li>
+        <li><strong>Bushy join tree:</strong> a binary tree where either the left or right child of an internal node may itself be an internal node.</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Textbook Error (Ch. 19 p. 722 vs. Slide 19-41)</span>
+        Textbook p. 722 mistakenly defines a right-deep join tree as having "the left child of every <em>leaf</em> node" be a base relation (impossible, since leaf nodes have no children). <strong>Slide 19-41 is correct:</strong> "the left child of every <strong>non-leaf</strong> node is a base relation."
+      </div>
+
+      <!-- Inline SVG: 4 Join Tree Shapes from Slide 19-42 -->
+      <div class="svg-stage">
+        <svg viewBox="0 0 780 230" width="780" height="230" role="img" aria-label="Left-deep, Right-deep, and Bushy Join Trees">
+          <!-- Left-Deep 1 -->
+          <g transform="translate(0,0)">
+            <text x="95" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Left-Deep Tree (1)</text>
+            <text x="125" y="45" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="118" y1="50" x2="92" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <line x1="132" y1="50" x2="155" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <text x="158" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R4</text>
+            <text x="88" y="96" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="81" y1="101" x2="55" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <line x1="95" y1="101" x2="118" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <text x="122" y="147" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R3</text>
+            <text x="52" y="147" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="45" y1="152" x2="26" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <line x1="59" y1="152" x2="78" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <text x="24" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R1</text>
+            <text x="80" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R2</text>
+          </g>
+
+          <!-- Left-Deep 2 -->
+          <g transform="translate(190,0)">
+            <text x="95" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Left-Deep Tree (2)</text>
+            <text x="125" y="45" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="118" y1="50" x2="92" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <line x1="132" y1="50" x2="155" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <text x="158" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R1</text>
+            <text x="88" y="96" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="81" y1="101" x2="55" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <line x1="95" y1="101" x2="118" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <text x="122" y="147" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R2</text>
+            <text x="52" y="147" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="45" y1="152" x2="26" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <line x1="59" y1="152" x2="78" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <text x="24" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R4</text>
+            <text x="80" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">R3</text>
+          </g>
+
+          <!-- Right-Deep -->
+          <g transform="translate(380,0)">
+            <text x="95" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#6d28d9">Right-Deep Tree</text>
+            <text x="65" y="45" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="58" y1="50" x2="35" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <line x1="72" y1="50" x2="98" y2="82" stroke="#334155" stroke-width="1.8"/>
+            <text x="32" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6d28d9">R1</text>
+            <text x="102" y="96" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="95" y1="101" x2="72" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <line x1="109" y1="101" x2="135" y2="133" stroke="#334155" stroke-width="1.8"/>
+            <text x="68" y="147" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6d28d9">R2</text>
+            <text x="138" y="147" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="131" y1="152" x2="112" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <line x1="145" y1="152" x2="164" y2="184" stroke="#334155" stroke-width="1.8"/>
+            <text x="110" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6d28d9">R3</text>
+            <text x="166" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6d28d9">R4</text>
+          </g>
+
+          <!-- Bushy -->
+          <g transform="translate(575,0)">
+            <text x="100" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#b45309">Bushy Tree</text>
+            <text x="100" y="55" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="90" y1="60" x2="52" y2="105" stroke="#334155" stroke-width="1.8"/>
+            <line x1="110" y1="60" x2="148" y2="105" stroke="#334155" stroke-width="1.8"/>
+            <text x="48" y="120" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <text x="152" y="120" text-anchor="middle" font-size="15" font-weight="700">&#x22C8;</text>
+            <line x1="42" y1="126" x2="22" y2="170" stroke="#334155" stroke-width="1.8"/>
+            <line x1="54" y1="126" x2="74" y2="170" stroke="#334155" stroke-width="1.8"/>
+            <line x1="146" y1="126" x2="126" y2="170" stroke="#334155" stroke-width="1.8"/>
+            <line x1="158" y1="126" x2="178" y2="170" stroke="#334155" stroke-width="1.8"/>
+            <text x="20" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">R1</text>
+            <text x="76" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">R2</text>
+            <text x="124" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">R3</text>
+            <text x="180" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">R4</text>
+          </g>
+        </svg>
+      </div>
+
+      <p><strong>Why Left-Deep Trees Are Preferred (Slide 19-43):</strong></p>
+      <ul>
+        <li><strong>Manageable search space:</strong> Bushy trees have <span class="math">S(N) = &sum;<sub>i=1..N-1</sub> S(i)&middot;S(N&minus;i)</span> shapes (with <span class="math">S(1)=1</span>) and <span class="math">P(N) = N!&middot;S(N) = (2N&minus;2)!/(N&minus;1)!</span> permutations, which becomes unmanageable quickly (see Table 19.1 below), whereas left-deep trees have only 1 shape and <span class="math">N!</span> permutations.</li>
+        <li><strong>Index / inner-relation advantage:</strong> In a left-deep tree, the right child of every join is a base relation, serving as the <em>inner relation</em> (for nested-loop join) or <em>probing relation</em> (for index-based nested-loop join), so any indexes on that base relation can be exploited directly.</li>
+        <li><strong>Amenable to pipelining:</strong> Resulting tuples produced by joining <code>R1 &#x22C8; R2</code> can immediately probe <code>R3</code>, whose results immediately probe <code>R4</code>, without materializing intermediate join tables.</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">No. of Relations (<em>N</em>)</th>
+              <th class="num">No. of Left-Deep Trees (<em>N</em>!)</th>
+              <th class="num">No. of Bushy Shapes <em>S</em>(<em>N</em>)</th>
+              <th class="num">No. of Bushy Trees (2<em>N</em>&minus;2)! / (<em>N</em>&minus;1)!</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">2</td><td class="num">2</td><td class="num">1</td><td class="num">2</td></tr>
+            <tr><td class="num">3</td><td class="num">6</td><td class="num">2</td><td class="num">12</td></tr>
+            <tr><td class="num">4</td><td class="num">24</td><td class="num">5</td><td class="num">120</td></tr>
+            <tr><td class="num">5</td><td class="num">120</td><td class="num">14</td><td class="num">1,680</td></tr>
+            <tr><td class="num">6</td><td class="num">720</td><td class="num">42</td><td class="num">30,240</td></tr>
+            <tr><td class="num">7</td><td class="num">5,040</td><td class="num">132</td><td class="num">665,280</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="sec7-phys">7.2 Physical Optimization &amp; Physical-Level Heuristics (Slides 19-44 to 19-45)</h3>
+      <p><strong>Physical optimization</strong> chooses the specific physical algorithm for every operation in a logical query plan. Cost-based physical optimization has two broad strategies:</p>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Top-Down Approach</h4>
+          <p>Works <strong>down the query tree</strong>, considering implementation options for each operation and selecting the best alternative at each stage.</p>
+        </div>
+        <div class="card" style="border-color:#99f6e4;background:#f0fdfa;">
+          <h4 style="color:#0f766e;">Bottom-Up Approach (Used in Commercial RDBMSs)</h4>
+          <p>Works <strong>up the query tree</strong>, evaluating physical execution options and picking the best at each stage. Preferred in commercial RDBMSs because it <strong>lends itself naturally to pipelining</strong>.</p>
+        </div>
+      </div>
+
+      <p>Among the most important physical decisions is <strong>join ordering</strong>. When exploring full costs is expensive, optimizers can apply <strong>physical-level heuristics</strong> (Slide 19-45):</p>
+      <ol>
+        <li>For selections, use <strong>index scans</strong> wherever possible.</li>
+        <li>For a conjunctive selection, apply the condition resulting in the <strong>smallest cardinality</strong> first.</li>
+        <li>If relations are already <strong>sorted</strong> on the join attributes, prefer <strong>sort-merge join</strong>.</li>
+        <li>For <strong>union</strong> or <strong>intersection</strong> of &gt; 2 relations, use associativity and process relations in <strong>ascending order of estimated cardinality</strong>.</li>
+        <li>If one relation in a join has an <strong>index on the join attribute</strong>, make it the <strong>inner relation</strong>.</li>
+        <li>If the left relation is <strong>small</strong> and the right relation is <strong>large with an index</strong> on the join column, try <strong>index-based nested-loop join</strong>.</li>
+      </ol>
+      <p><strong>Small-query threshold:</strong> If the number of relations is small (<strong>&lt; 6</strong>), the space of implementation options is limited enough that most optimizers apply <strong>cost-based optimization directly</strong> rather than relying on heuristics.</p>
+
+      <h3 id="sec7-q2">7.3 Full Cost-Based Optimization Walkthrough: Query Q2 (Slide 19-46 &rarr; Textbook Sec. 19.6)</h3>
+      <p>Slide 19-46 directs us to the textbook's complete cost-based optimization of <strong>Q2</strong> (starting from the heuristically optimized tree of Figure 19.1(a), without pushing projections down):</p>
+      <pre class="sql"><span class="kw">SELECT</span> Pnumber, Dnum, Lname, Address, Bdate
+<span class="kw">FROM</span>   PROJECT, DEPARTMENT, EMPLOYEE
+<span class="kw">WHERE</span>  Dnum = Dnumber <span class="kw">AND</span> Mgr_ssn = Ssn <span class="kw">AND</span> Plocation = <span class="str">'Stafford'</span>;</pre>
+
+      <p><strong>Catalog Statistics (Figure 19.6):</strong></p>
+      <div class="grid-3">
+        <div class="table-wrap" style="margin:0;">
+          <table>
+            <thead><tr><th>Table</th><th class="num">Num_rows</th><th class="num">Blocks</th></tr></thead>
+            <tbody>
+              <tr><td>PROJECT</td><td class="num">2,000</td><td class="num">100</td></tr>
+              <tr><td>DEPARTMENT</td><td class="num">50</td><td class="num">5</td></tr>
+              <tr><td>EMPLOYEE</td><td class="num">10,000</td><td class="num">2,000</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap" style="margin:0;">
+          <table>
+            <thead><tr><th>Column</th><th class="num">NDV</th></tr></thead>
+            <tbody>
+              <tr><td>PROJECT.Plocation</td><td class="num">200</td></tr>
+              <tr><td>PROJECT.Pnumber</td><td class="num">2,000</td></tr>
+              <tr><td>PROJECT.Dnum</td><td class="num">50</td></tr>
+              <tr><td>DEPT.Dnumber / Mgr_ssn</td><td class="num">50</td></tr>
+              <tr><td>EMPLOYEE.Ssn</td><td class="num">10,000</td></tr>
+              <tr><td>EMPLOYEE.Dno / Salary</td><td class="num">50 / 500</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap" style="margin:0;">
+          <table>
+            <thead><tr><th>Index</th><th>Unique?</th><th class="num">Blevel*</th><th class="num">Leaves</th></tr></thead>
+            <tbody>
+              <tr><td>PROJ_PLOC</td><td>NO</td><td class="num">1</td><td class="num">4</td></tr>
+              <tr><td>EMP_SSN</td><td>YES</td><td class="num">1</td><td class="num">50</td></tr>
+              <tr><td>EMP_SAL</td><td>NO</td><td class="num">1</td><td class="num">50</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 0;">*<code>Blevel</code> = levels excluding leaf level, so total index levels <span class="math">x = Blevel + 1 = 2</span>.</p>
+        </div>
+      </div>
+
+      <p style="margin-top:12px;"><strong>Four Valid Left-Deep Join Orders (Avoiding Cartesian Products):</strong> (1) <code>(PROJECT &#x22C8; DEPARTMENT) &#x22C8; EMPLOYEE</code>, (2) <code>(DEPARTMENT &#x22C8; PROJECT) &#x22C8; EMPLOYEE</code>, (3) <code>(DEPARTMENT &#x22C8; EMPLOYEE) &#x22C8; PROJECT</code>, (4) <code>(EMPLOYEE &#x22C8; DEPARTMENT) &#x22C8; PROJECT</code>. Below, step through the full cost calculation for <strong>Join Order (1)</strong> assuming materialized intermediate files (<code>TEMP1</code>, <code>TEMP2</code>) and pipelined final projection.</p>
+
+      <div class="callout callout-warn">
+        <span class="callout-title">Flagged Formula Discrepancy (Slide 19-34 vs. Textbook Sec. 19.6 p. 728)</span>
+        For the non-unique secondary index <code>PROJ_PLOC</code>, Slide 19-34 gives <span class="math">C<sub>S6a</sub> = x + 1 + s</span> (where +1 is the record-pointer block), which would yield <span class="math">2 + 1 + 10 = 13</span>. However, the textbook's Q2 calculation on p. 728 uses <span class="math">x + s = 2 + 10 = 12</span> (omitting the +1 pointer block). Also, the textbook describes writing <code>TEMP1</code> (1 block) and <code>TEMP2</code> (2 blocks) and says total cost is the sum of previous costs without printing the final sum (<span class="math">12 + 1 + 6 + 2 + 32 = 53</span> including temp writes, or <span class="math">50</span> excluding them). Both figures are tracked explicitly in the stepper below.
+      </div>
+
+      <!-- INTERACTIVE WIDGET 5: Q2 Cost-Based Optimization Step-Through -->
+      <div class="widget">
+        <div class="widget-header">
+          <span class="widget-title">Interactive Step-Through: Cost-Based Optimization of Q2 (Join Order 1)</span>
+          <div class="widget-controls">
+            <button class="btn btn-secondary" id="cbPrev" type="button">&larr; Back</button>
+            <span class="step-indicator" id="cbStepLabel">Step 1 / 4</span>
+            <button class="btn" id="cbNext" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div class="widget-body widget-split">
+          <div class="svg-stage" id="cbSvgStage"></div>
+          <div class="step-explain" id="cbExplain"></div>
+        </div>
+      </div>
+
+      <p><strong>Complete Join Order (1) Breakdown (always visible):</strong> <strong>Step 1 (Selection on <code>PROJECT</code>):</strong> Table scan = 100 blocks vs. <code>PROJ_PLOC</code> index (<span class="math">x=2</span>, <span class="math">sl=1/200</span>, <span class="math">s=10</span>) = <span class="math">2 + 10 = 12</span> blocks &rarr; choose index. With <span class="math">bfr<sub>PROJECT</sub> = 2000/100 = 20</span> rows/block, 10 rows materialize into <code>TEMP1</code> = <strong>1 block</strong>. <strong>Step 2 (<code>TEMP1 &#x22C8; DEPARTMENT</code>):</strong> <code>DEPARTMENT</code> has no index (5 blocks); nested-loop with <code>TEMP1</code> (1 block, fits in buffer) reads <code>TEMP1</code> (1) + <code>DEPARTMENT</code> once (5) = <strong>6 blocks</strong>. Because <code>Dnumber</code> is a key, <code>TEMP2</code> has 10 rows; at assumed <span class="math">bfr = 5</span>, writing <code>TEMP2</code> = <strong>2 blocks</strong>. <strong>Step 3 (<code>TEMP2 &#x22C8; EMPLOYEE</code>):</strong> Single-loop (index-based nested-loop) join reads <code>TEMP2</code> (<strong>2 blocks</strong>) and probes unique index <code>EMP_SSN</code> (<span class="math">x=2</span>, so <span class="math">x+1=3</span> accesses per lookup) for each of 10 rows = <span class="math">10 &times; 3 = 30</span> blocks &rarr; <strong>32 blocks</strong> total. <strong>Step 4 (Final <code>PROJECT</code>):</strong> Pipelined = <strong>0 blocks</strong>. <strong>Total = 53 block accesses</strong> (including 3 blocks to write <code>TEMP1</code> &amp; <code>TEMP2</code>). The optimizer repeats this for orders (2)&ndash;(4) and picks the minimum.</p>
+    </section>
+
+    <!-- ==================== CHEAT SHEET ==================== -->
+    <section id="cheatsheet">
+      <h2><span class="sec-num">&#9733;</span> Exam Cheat Sheet &amp; Flagged Discrepancies <span class="slide-tag">Slide 19-47 Summary</span></h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4>SELECT Formulas (S1&ndash;S8)</h4>
+          <ul style="font-size:13.5px;margin-bottom:0;">
+            <li><strong>S1 (Linear):</strong> <span class="math">b</span> (nonkey) &nbsp;|&nbsp; <span class="math">b/2</span> (key equality, avg)</li>
+            <li><strong>S2 (Binary):</strong> <span class="math">log<sub>2</sub>b + &lceil;s/bfr&rceil; &minus; 1</span> &nbsp;(<span class="math">log<sub>2</sub>b</span> if <span class="math">s=1</span>)</li>
+            <li><strong>S3a (Primary idx):</strong> <span class="math">x + 1</span> &nbsp;|&nbsp; <strong>S3b (Hash):</strong> <span class="math">1</span> (2 extendible)</li>
+            <li><strong>S4 (Ordering range):</strong> <span class="math">x + b/2</span></li>
+            <li><strong>S5 (Clustering eq):</strong> <span class="math">x + &lceil;s/bfr&rceil;</span></li>
+            <li><strong>S6 (Secondary B+):</strong> key <span class="math">x+1</span>; nonkey <span class="math">x+1+s</span>; range <span class="math">x + b<sub>I1</sub>/2 + r/2</span></li>
+            <li><strong>S7 (Conjunctive):</strong> 1 index + RAM filter, or intersect RID sets in RAM</li>
+            <li><strong>S8 (Composite idx):</strong> same as S3a, S5, or S6a</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>JOIN Formulas &amp; Tree Counts</h4>
+          <ul style="font-size:13.5px;margin-bottom:0;">
+            <li><strong>Selectivity / Card:</strong> <span class="math">js = 1 / max(NDV(A,R), NDV(B,S))</span>; <span class="math">jc = js &times; |R| &times; |S|</span></li>
+            <li><strong>Output write term:</strong> <span class="math">W = (js &times; |R| &times; |S|) / bfr<sub>RS</sub></span></li>
+            <li><strong>J1 (Nested-loop):</strong> <span class="math">b<sub>R</sub> + &lceil;b<sub>R</sub>/(n<sub>B</sub>&minus;2)&rceil;&middot;b<sub>S</sub> + W</span></li>
+            <li><strong>J2a (Sec. idx NLJ):</strong> <span class="math">b<sub>R</sub> + |R|&middot;(x<sub>B</sub> + 1 + s<sub>B</sub>) + W</span></li>
+            <li><strong>J3a (Sorted merge):</strong> <span class="math">b<sub>R</sub> + b<sub>S</sub> + W</span> (+ sort if unsorted)</li>
+            <li><strong>J4 (Partition-hash):</strong> <span class="math">3(b<sub>R</sub> + b<sub>S</sub>) + W</span></li>
+            <li><strong>Semi-join (<code>IN</code>):</strong> <span class="math">js = MIN(1, NDV(Y,T2)/NDV(X,T1))</span>; <span class="math">jc = |T1|&middot;js</span></li>
+            <li><strong>Anti-join (<code>NOT IN</code>):</strong> <span class="math">js = 1 &minus; MIN(1, NDV(Y,T2)/NDV(X,T1))</span>; <span class="math">jc = |T1|&middot;js</span></li>
+            <li><strong>Trees:</strong> Left-deep = <span class="math">N!</span> &nbsp;|&nbsp; Bushy = <span class="math">(2N&minus;2)! / (N&minus;1)!</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout callout-warn" style="margin-top:14px;">
+        <span class="callout-title">Quick Checklist of All Flagged Slide / Textbook Discrepancies</span>
+        <ol style="margin-bottom:0;font-size:13.5px;">
+          <li><strong>Slide 19-9 / Book p. 695:</strong> <code>E.Essn = W.Ssn</code> swaps prefixes &rarr; should be <code>W.Essn = E.Ssn</code>.</li>
+          <li><strong>Book p. 695 (Step c):</strong> Attributes single-row filter to <code>Pnumber</code> instead of <code>Pname='Aquarius'</code>.</li>
+          <li><strong>Slide 19-15:</strong> "Rational Algebra" &rarr; typo for <strong>Relational</strong> Algebra.</li>
+          <li><strong>Slide 19-19 / Book p. 702:</strong> <code>EMLOYEE</code> typo; scalar <code>MAX</code> example is 2-step, not join-unnested.</li>
+          <li><strong>Slide 19-20 / Book p. 703:</strong> Duplicate <code>WHERE WHERE</code> in unnested SQL.</li>
+          <li><strong>Slides 19-26&ndash;28:</strong> "Selectives" &rarr; typo for <strong>Selectivities</strong>.</li>
+          <li><strong>Slides 19-31 &amp; 19-32:</strong> <code>b11A</code> &rarr; <span class="math">b<sub>I1A</sub></span>; <code>[s/bfr]</code> &rarr; ceiling <span class="math">&lceil;s/bfr&rceil;</span>.</li>
+          <li><strong>Slide 19-37:</strong> Calls the <em>2<sup>nd</sup> term</em> of J1 the result write cost &rarr; <strong>wrong</strong>, it is the <strong>3<sup>rd</sup> (last) term</strong>.</li>
+          <li><strong>Book p. 722:</strong> Defines right-deep tree using "every <em>leaf</em> node" &rarr; <strong>Slide 19-41 is right</strong> ("every <strong>non-leaf</strong> node").</li>
+          <li><strong>Book p. 728 (Q2):</strong> Uses <span class="math">x + s = 12</span> for non-unique <code>PROJ_PLOC</code>, omitting Slide 19-34's +1 pointer block.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ==================== 10 EXAM QUESTIONS ==================== -->
+    <section id="quiz">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <h2 style="margin:0;"><span class="sec-num">Q</span> 10 Exam-Style Practice Questions</h2>
+        <div class="widget-controls">
+          <button class="btn btn-secondary" id="revealAllBtn" type="button">Reveal All Answers</button>
+          <button class="btn btn-secondary" id="hideAllBtn" type="button">Hide All</button>
+        </div>
+      </div>
+
+      <div id="quizContainer"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function() {
+  /* ========== MOBILE MENU & SCROLL SPY ========== */
+  const sidebar = document.getElementById('sidebar');
+  const menuToggle = document.getElementById('menuToggle');
+  if (menuToggle) {
+    menuToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+  }
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => sidebar.classList.remove('open'));
+  });
+
+  const sections = Array.from(document.querySelectorAll('section[id], h3[id]'));
+  const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+  window.addEventListener('scroll', () => {
+    let current = 'sec1';
+    const scrollPos = window.scrollY + 120;
+    for (const el of sections) {
+      if (el.offsetTop <= scrollPos) current = el.id;
+    }
+    navLinks.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }, { passive: true });
+
+  /* ========== WIDGET 1: Q2 QUERY TREE EXECUTION ========== */
+  const q2Steps = [
+    {
+      title: 'Step 0: Initial State (Leaf Nodes Ready)',
+      desc: 'Execution starts at the leaf nodes representing the three input database relations: <strong>P (PROJECT)</strong>, <strong>D (DEPARTMENT)</strong>, and <strong>E (EMPLOYEE)</strong>. Internal nodes (1), (2), (3), and the root &pi; cannot run until their operands are available.',
+      active: 'leaves'
+    },
+    {
+      title: 'Step 1: Execute Node (1) — &sigma; P.Plocation = \'Stafford\'',
+      desc: 'Leaf <strong>P (PROJECT)</strong> is available, so node (1) executes first and filters PROJECT to only rows located in <code>\'Stafford\'</code>. Node (1) is replaced by its resulting intermediate relation <strong>R1</strong>, which now enables node (2).',
+      active: 'n1'
+    },
+    {
+      title: 'Step 2: Execute Node (2) — &#x22C8; P.Dnum = D.Dnumber',
+      desc: 'With <strong>R1</strong> (from node 1) and leaf <strong>D (DEPARTMENT)</strong> available, node (2) joins each Stafford project with its controlling department. Node (2) is replaced by intermediate relation <strong>R2</strong>.',
+      active: 'n2'
+    },
+    {
+      title: 'Step 3: Execute Node (3) — &#x22C8; D.Mgr_ssn = E.Ssn',
+      desc: 'With <strong>R2</strong> and leaf <strong>E (EMPLOYEE)</strong> available, node (3) joins each controlling department with its manager\'s employee record. Node (3) is replaced by intermediate relation <strong>R3</strong>.',
+      active: 'n3'
+    },
+    {
+      title: 'Step 4: Execute Root — &pi; P.Pnumber, P.Dnum, E.Lname, E.Address, E.Bdate',
+      desc: 'Finally, the root projection executes on <strong>R3</strong> to extract the five requested columns. Execution terminates and returns the final result relation for Q2.',
+      active: 'root'
+    }
+  ];
+
+  let q2Idx = 0;
+  function renderQ2() {
+    const s = q2Steps[q2Idx];
+    document.getElementById('q2StepLabel').textContent = `Step ${q2Idx} / ${q2Steps.length - 1}`;
+    document.getElementById('q2Prev').disabled = q2Idx === 0;
+    document.getElementById('q2Next').disabled = q2Idx === q2Steps.length - 1;
+    document.getElementById('q2Explain').innerHTML = `<h4>${s.title}</h4><p style="margin:0;">${s.desc}</p>`;
+
+    const cDone = '#16a34a', bgDone = '#dcfce7';
+    const cAct = '#2563eb', bgAct = '#dbeafe';
+    const cWait = '#94a3b8', bgWait = '#f8fafc';
+
+    const state = (stepNum) => {
+      if (q2Idx === stepNum) return { stroke: cAct, fill: bgAct, txt: '#1e3a8a', badge: 'ACTIVE' };
+      if (q2Idx > stepNum) return { stroke: cDone, fill: bgDone, txt: '#14532d', badge: 'DONE' };
+      return { stroke: cWait, fill: bgWait, txt: '#475569', badge: '' };
+    };
+    const st1 = state(1), st2 = state(2), st3 = state(3), st4 = state(4);
+    const leafStroke = q2Idx === 0 ? cAct : cDone;
+    const leafFill = q2Idx === 0 ? bgAct : bgDone;
+
+    document.getElementById('q2TreeStage').innerHTML = `
+      <svg viewBox="0 0 430 235" width="430" height="235" role="img" aria-label="Q2 Query Tree Execution">
+        <!-- Edges -->
+        <line x1="215" y1="32" x2="215" y2="54" stroke="#475569" stroke-width="1.8"/>
+        <line x1="195" y1="82" x2="145" y2="106" stroke="#475569" stroke-width="1.8"/>
+        <line x1="240" y1="82" x2="325" y2="112" stroke="#475569" stroke-width="1.8"/>
+        <line x1="130" y1="134" x2="90" y2="156" stroke="#475569" stroke-width="1.8"/>
+        <line x1="160" y1="134" x2="225" y2="162" stroke="#475569" stroke-width="1.8"/>
+        <line x1="90" y1="184" x2="90" y2="198" stroke="#475569" stroke-width="1.8"/>
+
+        <!-- Root (Step 4) -->
+        <rect x="42" y="6" width="346" height="26" rx="6" fill="${st4.fill}" stroke="${st4.stroke}" stroke-width="2"/>
+        <text x="215" y="23" text-anchor="middle" font-size="11.5" font-weight="700" fill="${st4.txt}">&pi; P.Pnumber, P.Dnum, E.Lname, E.Address, E.Bdate</text>
+
+        <!-- Node (3) -->
+        <rect x="125" y="54" width="180" height="28" rx="6" fill="${st3.fill}" stroke="${st3.stroke}" stroke-width="2"/>
+        <text x="215" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="${st3.txt}">(3) &#x22C8; D.Mgr_ssn=E.Ssn ${q2Idx>3?'&rarr; R3':''}</text>
+
+        <!-- Node (2) -->
+        <rect x="52" y="106" width="186" height="28" rx="6" fill="${st2.fill}" stroke="${st2.stroke}" stroke-width="2"/>
+        <text x="145" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="${st2.txt}">(2) &#x22C8; P.Dnum=D.Dnumber ${q2Idx>2?'&rarr; R2':''}</text>
+
+        <!-- Node (1) -->
+        <rect x="12" y="156" width="166" height="28" rx="6" fill="${st1.fill}" stroke="${st1.stroke}" stroke-width="2"/>
+        <text x="95" y="174" text-anchor="middle" font-size="11.5" font-weight="700" fill="${st1.txt}">(1) &sigma; Plocation='Stafford' ${q2Idx>1?'&rarr; R1':''}</text>
+
+        <!-- Leaves -->
+        <rect x="40" y="200" width="100" height="26" rx="13" fill="${leafFill}" stroke="${leafStroke}" stroke-width="1.8"/>
+        <text x="90" y="217" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">P (PROJECT)</text>
+
+        <rect x="188" y="164" width="118" height="26" rx="13" fill="${leafFill}" stroke="${leafStroke}" stroke-width="1.8"/>
+        <text x="247" y="181" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">D (DEPARTMENT)</text>
+
+        <rect x="292" y="114" width="122" height="26" rx="13" fill="${leafFill}" stroke="${leafStroke}" stroke-width="1.8"/>
+        <text x="353" y="131" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">E (EMPLOYEE)</text>
+      </svg>`;
+  }
+  document.getElementById('q2Prev').addEventListener('click', () => { if (q2Idx > 0) { q2Idx--; renderQ2(); } });
+  document.getElementById('q2Next').addEventListener('click', () => { if (q2Idx < q2Steps.length - 1) { q2Idx++; renderQ2(); } });
+  renderQ2();
+
+  /* ========== WIDGET 2: QUERY TRANSFORMATION (a)-(e) ========== */
+  const qtSteps = [
+    {
+      label: 'Step (a) • 1 / 5',
+      title: '(a) Initial (Canonical) Query Tree for Q',
+      html: `<p>The SQL parser builds the canonical tree directly from <code>FROM</code>, <code>WHERE</code>, and <code>SELECT</code>: first compute <code>(EMPLOYEE &times; WORKS_ON) &times; PROJECT</code>, then filter with all four conjunctive predicates at once, then project <code>Lname</code>.</p>
+             <p><strong>Problem:</strong> Computes an enormous Cartesian product of all three full relations before filtering a single row.</p>`,
+      svg: `<svg viewBox="0 0 460 240" width="460" height="240" role="img" aria-label="Step a canonical tree">
+        <text x="230" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">&pi; Lname</text>
+        <line x1="230" y1="28" x2="230" y2="48" stroke="#475569" stroke-width="1.8"/>
+        <rect x="10" y="50" width="440" height="32" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+        <text x="230" y="65" text-anchor="middle" font-size="10.8" font-weight="700" fill="#991b1b">&sigma; Pname='Aquarius' AND Pnumber=Pno</text>
+        <text x="230" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#991b1b">AND Essn=Ssn AND Bdate&gt;'1957-12-31'</text>
+        <line x1="230" y1="82" x2="230" y2="105" stroke="#475569" stroke-width="1.8"/>
+        <text x="230" y="120" text-anchor="middle" font-size="17" font-weight="800" fill="#dc2626">&times;</text>
+        <line x1="220" y1="125" x2="155" y2="156" stroke="#475569" stroke-width="1.8"/>
+        <line x1="240" y1="125" x2="345" y2="156" stroke="#475569" stroke-width="1.8"/>
+        <text x="148" y="170" text-anchor="middle" font-size="17" font-weight="800" fill="#dc2626">&times;</text>
+        <line x1="138" y1="175" x2="82" y2="202" stroke="#475569" stroke-width="1.8"/>
+        <line x1="158" y1="175" x2="225" y2="202" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="75" cy="216" rx="58" ry="16" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="75" y="220" text-anchor="middle" font-size="12" font-weight="700">EMPLOYEE</text>
+        <ellipse cx="230" cy="216" rx="58" ry="16" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="230" y="220" text-anchor="middle" font-size="12" font-weight="700">WORKS_ON</text>
+        <ellipse cx="355" cy="170" rx="52" ry="16" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="355" y="174" text-anchor="middle" font-size="12" font-weight="700">PROJECT</text>
+      </svg>`
+    },
+    {
+      label: 'Step (b) • 2 / 5',
+      title: '(b) Moving SELECT Operations Down the Query Tree',
+      html: `<p>Break the conjunctive <code>&sigma;</code> into individual selections (Cascade of &sigma;) and push each selection as far down as its attributes allow:</p>
+             <ul>
+               <li><code>&sigma;<sub>Bdate&gt;'1957-12-31'</sub></code> moves straight onto <code>EMPLOYEE</code>.</li>
+               <li><code>&sigma;<sub>Pname='Aquarius'</sub></code> moves straight onto <code>PROJECT</code> (leaving just 1 row!).</li>
+               <li><code>&sigma;<sub>Essn=Ssn</sub></code> moves right above <code>EMPLOYEE &times; WORKS_ON</code>, and <code>&sigma;<sub>Pnumber=Pno</sub></code> stays above the upper <code>&times;</code>.</li>
+             </ul>
+             <p><strong>Remaining weakness:</strong> Many employees were born after 1957, so combining <code>EMPLOYEE</code> and <code>WORKS_ON</code> first still creates a large intermediate result.</p>`,
+      svg: `<svg viewBox="0 0 460 270" width="460" height="270" role="img" aria-label="Step b moving select down">
+        <text x="230" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">&pi; Lname</text>
+        <line x1="230" y1="26" x2="230" y2="42" stroke="#475569" stroke-width="1.8"/>
+        <rect x="165" y="44" width="130" height="24" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="230" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">&sigma; Pnumber=Pno</text>
+        <line x1="230" y1="68" x2="230" y2="85" stroke="#475569" stroke-width="1.8"/>
+        <text x="230" y="99" text-anchor="middle" font-size="16" font-weight="800">&times;</text>
+        <line x1="220" y1="103" x2="145" y2="128" stroke="#475569" stroke-width="1.8"/>
+        <line x1="240" y1="103" x2="348" y2="128" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="85" y="128" width="118" height="24" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="144" y="144" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">&sigma; Essn=Ssn</text>
+        <line x1="144" y1="152" x2="144" y2="168" stroke="#475569" stroke-width="1.8"/>
+        <text x="144" y="182" text-anchor="middle" font-size="16" font-weight="800">&times;</text>
+        <line x1="134" y1="186" x2="78" y2="206" stroke="#475569" stroke-width="1.8"/>
+        <line x1="154" y1="186" x2="235" y2="208" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="8" y="206" width="144" height="22" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="80" y="221" text-anchor="middle" font-size="11.2" font-weight="700" fill="#14532d">&sigma; Bdate&gt;'1957-12-31'</text>
+        <line x1="80" y1="228" x2="80" y2="239" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="80" cy="253" rx="56" ry="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="80" y="257" text-anchor="middle" font-size="11.5" font-weight="700">EMPLOYEE</text>
+
+        <ellipse cx="242" cy="224" rx="56" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="242" y="228" text-anchor="middle" font-size="11.5" font-weight="700">WORKS_ON</text>
+
+        <rect x="282" y="128" width="142" height="24" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="353" y="144" text-anchor="middle" font-size="11.5" font-weight="700" fill="#14532d">&sigma; Pname='Aquarius'</text>
+        <line x1="353" y1="152" x2="353" y2="174" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="353" cy="189" rx="52" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="353" y="193" text-anchor="middle" font-size="11.5" font-weight="700">PROJECT</text>
+      </svg>`
+    },
+    {
+      label: 'Step (c) • 3 / 5',
+      title: '(c) Applying the More Restrictive SELECT First',
+      html: `<p>Swap the positions of <code>PROJECT</code> and <code>EMPLOYEE</code> in the tree so that the <strong>most restrictive selection</strong> (<code>&sigma;<sub>Pname='Aquarius'</sub>(PROJECT)</code>, which retrieves only a <strong>single record</strong>) is combined with <code>WORKS_ON</code> first.</p>
+             <p>Correspondingly, <code>&sigma;<sub>Pnumber=Pno</sub></code> moves down to the lower <code>&times;</code>, and <code>&sigma;<sub>Essn=Ssn</sub></code> moves to the upper <code>&times;</code>.</p>`,
+      svg: `<svg viewBox="0 0 460 270" width="460" height="270" role="img" aria-label="Step c more restrictive select first">
+        <text x="230" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">&pi; Lname</text>
+        <line x1="230" y1="26" x2="230" y2="42" stroke="#475569" stroke-width="1.8"/>
+        <rect x="172" y="44" width="116" height="24" rx="5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+        <text x="230" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">&sigma; Essn=Ssn</text>
+        <line x1="230" y1="68" x2="230" y2="85" stroke="#475569" stroke-width="1.8"/>
+        <text x="230" y="99" text-anchor="middle" font-size="16" font-weight="800">&times;</text>
+        <line x1="220" y1="103" x2="145" y2="128" stroke="#475569" stroke-width="1.8"/>
+        <line x1="240" y1="103" x2="352" y2="128" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="78" y="128" width="132" height="24" rx="5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+        <text x="144" y="144" text-anchor="middle" font-size="12" font-weight ="700" fill="#4c1d95">&sigma; Pnumber=Pno</text>
+        <line x1="144" y1="152" x2="144" y2="168" stroke="#475569" stroke-width="1.8"/>
+        <text x="144" y="182" text-anchor="middle" font-size="16" font-weight="800">&times;</text>
+        <line x1="134" y1="186" x2="80" y2="206" stroke="#475569" stroke-width="1.8"/>
+        <line x1="154" y1="186" x2="235" y2="208" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="10" y="206" width="140" height="22" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="80" y="221" text-anchor="middle" font-size="11.2" font-weight="700" fill="#14532d">&sigma; Pname='Aquarius'</text>
+        <line x1="80" y1="228" x2="80" y2="239" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="80" cy="253" rx="52" ry="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="80" y="257" text-anchor="middle" font-size="11.5" font-weight="700">PROJECT</text>
+
+        <ellipse cx="242" cy="224" rx="56" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="242" y="228" text-anchor="middle" font-size="11.5" font-weight="700">WORKS_ON</text>
+
+        <rect x="280" y="128" width="146" height="24" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="353" y="144" text-anchor="middle" font-size="11.2" font-weight="700" fill="#14532d">&sigma; Bdate&gt;'1957-12-31'</text>
+        <line x1="353" y1="152" x2="353" y2="174" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="353" cy="189" rx="56" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="353" y="193" text-anchor="middle" font-size="11.5" font-weight="700">EMPLOYEE</text>
+      </svg>`
+    },
+    {
+      label: 'Step (d) • 4 / 5',
+      title: '(d) Replacing CARTESIAN PRODUCT and SELECT with JOIN',
+      html: `<p>Every <code>(&times;, &sigma;<sub>join</sub>)</code> pair is combined into a single <strong>JOIN (<code>&#x22C8;</code>)</strong> operator:</p>
+             <ul>
+               <li><code>&sigma;<sub>Pnumber=Pno</sub></code> + lower <code>&times;</code> &rarr; <code>&#x22C8;<sub>Pnumber=Pno</sub></code>.</li>
+               <li><code>&sigma;<sub>Essn=Ssn</sub></code> + upper <code>&times;</code> &rarr; <code>&#x22C8;<sub>Essn=Ssn</sub></code>.</li>
+             </ul>
+             <p><strong>Why this matters:</strong> The DBMS can now execute efficient join algorithms (index-based nested-loop, sort-merge, hash join) instead of building a Cartesian product and discarding mismatches afterward.</p>`,
+      svg: `<svg viewBox="0 0 460 245" width="460" height="245" role="img" aria-label="Step d replacing cartesian product with join">
+        <text x="230" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">&pi; Lname</text>
+        <line x1="230" y1="26" x2="230" y2="46" stroke="#475569" stroke-width="1.8"/>
+        <rect x="165" y="46" width="130" height="26" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="230" y="63" text-anchor="middle" font-size="12.5" font-weight="700" fill="#134e4a">&#x22C8; Essn=Ssn</text>
+        <line x1="205" y1="72" x2="145" y2="104" stroke="#475569" stroke-width="1.8"/>
+        <line x1="255" y1="72" x2="360" y2="104" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="75" y="104" width="140" height="26" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="145" y="121" text-anchor="middle" font-size="12.5" font-weight="700" fill="#134e4a">&#x22C8; Pnumber=Pno</text>
+        <line x1="125" y1="130" x2="80" y2="158" stroke="#475569" stroke-width="1.8"/>
+        <line x1="165" y1="130" x2="232" y2="165" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="10" y="158" width="140" height="24" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="80" y="174" text-anchor="middle" font-size="11.2" font-weight="700" fill="#14532d">&sigma; Pname='Aquarius'</text>
+        <line x1="80" y1="182" x2="80" y2="202" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="80" cy="218" rx="52" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="80" y="222" text-anchor="middle" font-size="11.5" font-weight="700">PROJECT</text>
+
+        <ellipse cx="232" cy="180" rx="56" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="232" y="184" text-anchor="middle" font-size="11.5" font-weight="700">WORKS_ON</text>
+
+        <rect x="287" y="104" width="146" height="24" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="360" y="120" text-anchor="middle" font-size="11.2" font-weight="700" fill="#14532d">&sigma; Bdate&gt;'1957-12-31'</text>
+        <line x1="360" y1="128" x2="360" y2="153" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="360" cy="168" rx="56" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="360" y="172" text-anchor="middle" font-size="11.5" font-weight="700">EMPLOYEE</text>
+      </svg>`
+    },
+    {
+      label: 'Step (e) • 5 / 5',
+      title: '(e) Moving PROJECT Operations Down the Query Tree',
+      html: `<p>Insert early <strong><code>PROJECT</code> (&pi;)</strong> operations to keep <em>only</em> the attributes required by subsequent joins and the final output:</p>
+             <ul>
+               <li><code>PROJECT</code> keeps only <code>Pnumber</code> (needed for <code>Pnumber=Pno</code>).</li>
+               <li><code>WORKS_ON</code> keeps only <code>Essn, Pno</code> (needed for the two joins).</li>
+               <li>After the first join, keep only <code>Essn</code> (for the upper join).</li>
+               <li><code>EMPLOYEE</code> keeps only <code>Ssn, Lname</code> (join key + final output).</li>
+             </ul>
+             <p><strong>Result:</strong> <code>SELECT</code> shrank the <em>rows</em>; <code>PROJECT</code> shrinks the <em>columns</em> of every intermediate relation.</p>`,
+      svg: `<svg viewBox="0 0 480 305" width="480" height="305" role="img" aria-label="Step e moving project down">
+        <text x="240" y="18" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">&pi; Lname</text>
+        <line x1="240" y1="24" x2="240" y2="38" stroke="#475569" stroke-width="1.8"/>
+        <rect x="175" y="38" width="130" height="24" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="240" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">&#x22C8; Essn=Ssn</text>
+        <line x1="215" y1="62" x2="145" y2="86" stroke="#475569" stroke-width="1.8"/>
+        <line x1="265" y1="62" x2="375" y2="86" stroke="#475569" stroke-width="1.8"/>
+
+        <!-- Left branch -->
+        <rect x="105" y="86" width="80" height="22" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+        <text x="145" y="101" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">&pi; Essn</text>
+        <line x1="145" y1="108" x2="145" y2="124" stroke="#475569" stroke-width="1.8"/>
+        <rect x="75" y="124" width="140" height="24" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="145" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">&#x22C8; Pnumber=Pno</text>
+        <line x1="120" y1="148" x2="78" y2="174" stroke="#475569" stroke-width="1.8"/>
+        <line x1="170" y1="148" x2="235" y2="174" stroke="#475569" stroke-width="1.8"/>
+
+        <rect x="28" y="174" width="100" height="22" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+        <text x="78" y="189" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">&pi; Pnumber</text>
+        <line x1="78" y1="196" x2="78" y2="212" stroke="#475569" stroke-width="1.8"/>
+        <rect x="8" y="212" width="140" height="22" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="78" y="227" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">&sigma; Pname='Aquarius'</text>
+        <line x1="78" y1="234" x2="78" y2="256" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="78" cy="272" rx="50" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="78" y="276" text-anchor="middle" font-size="11.5" font-weight="700">PROJECT</text>
+
+        <rect x="182" y="174" width="106" height="22" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+        <text x="235" y="189" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">&pi; Essn, Pno</text>
+        <line x1="235" y1="196" x2="235" y2="216" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="235" cy="232" rx="54" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="235" y="236" text-anchor="middle" font-size="11.5" font-weight="700">WORKS_ON</text>
+
+        <!-- Right branch -->
+        <rect x="320" y="86" width="110" height="22" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+        <text x="375" y="101" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">&pi; Ssn, Lname</text>
+        <line x1="375" y1="108" x2="375" y2="126" stroke="#475569" stroke-width="1.8"/>
+        <rect x="302" y="126" width="146" height="22" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+        <text x="375" y="141" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">&sigma; Bdate&gt;'1957-12-31'</text>
+        <line x1="375" y1="148" x2="375" y2="168" stroke="#475569" stroke-width="1.8"/>
+        <ellipse cx="375" cy="184" rx="54" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="375" y="188" text-anchor="middle" font-size="11.5" font-weight="700">EMPLOYEE</text>
+      </svg>`
+    }
+  ];
+
+  let qtIdx = 0;
+  function renderQT() {
+    const s = qtSteps[qtIdx];
+    document.getElementById('qtStepLabel').textContent = s.label;
+    document.getElementById('qtPrev').disabled = qtIdx === 0;
+    document.getElementById('qtNext').disabled = qtIdx === qtSteps.length - 1;
+    document.getElementById('qtSvgStage').innerHTML = s.svg;
+    document.getElementById('qtExplain').innerHTML = `<h4>${s.title}</h4>${s.html}`;
+  }
+  document.getElementById('qtPrev').addEventListener('click', () => { if (qtIdx > 0) { qtIdx--; renderQT(); } });
+  document.getElementById('qtNext').addEventListener('click', () => { if (qtIdx < qtSteps.length - 1) { qtIdx++; renderQT(); } });
+  renderQT();
+
+  /* ========== WIDGET 3: INCREMENTAL VIEW MAINTENANCE STEPPER ========== */
+  const ivmData = {
+    proj: [
+      {
+        title: 'Initial State — View V = &pi;<sub>Sex, Salary</sub>(EMPLOYEE)',
+        op: 'No update yet (Textbook p. 708 example for Salary = 50,000)',
+        baseRows: [
+          { id: 't5', val: '&lt;M, 50000&gt;', cls: '' },
+          { id: 't17', val: '&lt;M, 50000&gt;', cls: '' },
+          { id: 't23', val: '&lt;F, 50000&gt;', cls: '' }
+        ],
+        viewCols: ['Sex', 'Salary', 'count (maintained)'],
+        viewRows: [
+          { cells: ['M', '50,000', '2'], cls: '' },
+          { cells: ['F', '50,000', '1'], cls: '' }
+        ],
+        explain: 'Three base tuples project into two distinct view tuples. Because multiple base tuples can produce the same projected tuple, IVM stores a <strong>count</strong> with each view tuple: <code>2</code> for <code>&lt;M, 50000&gt;</code> and <code>1</code> for <code>&lt;F, 50000&gt;</code>.'
+      },
+      {
+        title: 'Step 1 — Delete t<sub>5</sub> = &lt;M, 50000&gt; from EMPLOYEE',
+        op: 'DELETE t5 (&lt;M, 50000&gt;)',
+        baseRows: [
+          { id: 't5', val: '&lt;M, 50000&gt; (DELETED)', cls: 'del' },
+          { id: 't17', val: '&lt;M, 50000&gt;', cls: '' },
+          { id: 't23', val: '&lt;F, 50000&gt;', cls: '' }
+        ],
+        viewCols: ['Sex', 'Salary', 'count (maintained)'],
+        viewRows: [
+          { cells: ['M', '50,000', '2 &rarr; 1'], cls: 'chg' },
+          { cells: ['F', '50,000', '1'], cls: '' }
+        ],
+        explain: 'Decrement the count for <code>&lt;M, 50000&gt;</code> from <code>2</code> to <code>1</code>. Because the count is still &gt; 0 (tuple <code>t17</code> still supports it), <strong>the view rows do not change</strong>.'
+      },
+      {
+        title: 'Step 2 — Delete t<sub>23</sub> = &lt;F, 50000&gt; from EMPLOYEE',
+        op: 'DELETE t23 (&lt;F, 50000&gt;)',
+        baseRows: [
+          { id: 't17', val: '&lt;M, 50000&gt;', cls: '' },
+          { id: 't23', val: '&lt;F, 50000&gt; (DELETED)', cls: 'del' }
+        ],
+        viewCols: ['Sex', 'Salary', 'count (maintained)'],
+        viewRows: [
+          { cells: ['M', '50,000', '1'], cls: '' },
+          { cells: ['F', '50,000', '1 &rarr; 0 (DROPPED)'], cls: 'del' }
+        ],
+        explain: 'Decrement the count for <code>&lt;F, 50000&gt;</code> from <code>1</code> to <code>0</code>. When a projected tuple\'s count reaches <strong>0</strong>, no base tuple supports it anymore, so it is <strong>removed from the materialized view</strong>.'
+      },
+      {
+        title: 'Step 3 — Insert t<sub>77</sub> = &lt;M, 50000&gt; into EMPLOYEE',
+        op: 'INSERT t77 (&lt;M, 50000&gt;)',
+        baseRows: [
+          { id: 't17', val: '&lt;M, 50000&gt;', cls: '' },
+          { id: 't77', val: '&lt;M, 50000&gt; (INSERTED)', cls: 'ins' }
+        ],
+        viewCols: ['Sex', 'Salary', 'count (maintained)'],
+        viewRows: [
+          { cells: ['M', '50,000', '1 &rarr; 2'], cls: 'ins' }
+        ],
+        explain: '<code>&lt;M, 50000&gt;</code> already exists in the view, so its count is incremented from <code>1</code> to <code>2</code> with no duplicate tuple added (under <code>SELECT DISTINCT</code>). If an inserted pair were new, it would be added with <code>count = 1</code>.'
+      }
+    ],
+    agg: [
+      {
+        title: 'Initial State — View V = <sub>G</sub>&#x2131;<sub>SUM(A), AVG(A), MAX(A)</sub>(R)',
+        op: 'Group g1 has base tuples &lt;g1, 20&gt; and &lt;g1, 40&gt;',
+        baseRows: [
+          { id: 'r1', val: '&lt;g1, 20&gt;', cls: '' },
+          { id: 'r2', val: '&lt;g1, 40&gt;', cls: '' }
+        ],
+        viewCols: ['Group G', 'count', 'sum', 'avg = sum/cnt', 'max'],
+        viewRows: [
+          { cells: ['g1', '2', '60', '30', '40'], cls: '' }
+        ],
+        explain: 'To maintain <code>SUM</code>, <code>AVG</code>, and <code>MAX</code> incrementally, the DBMS always maintains <code>count</code> per group. <code>AVG</code> cannot be maintained alone&mdash;it requires maintaining both <code>sum</code> and <code>count</code> and computing <code>sum / count</code>.'
+      },
+      {
+        title: 'Step 1 — Insert &lt;g1, 60&gt; (Value &gt; Current Max)',
+        op: 'INSERT &lt;g1, 60&gt; into R',
+        baseRows: [
+          { id: 'r1', val: '&lt;g1, 20&gt;', cls: '' },
+          { id: 'r2', val: '&lt;g1, 40&gt;', cls: '' },
+          { id: 'r3', val: '&lt;g1, 60&gt; (INSERTED)', cls: 'ins' }
+        ],
+        viewCols: ['Group G', 'count', 'sum', 'avg = sum/cnt', 'max'],
+        viewRows: [
+          { cells: ['g1', '2 &rarr; 3', '60 &rarr; 120', '40', '40 &rarr; 60'], cls: 'ins' }
+        ],
+        explain: 'All updates are O(1) incremental: <code>count</code> increments to 3, <code>sum</code> becomes <code>60 + 60 = 120</code>, <code>avg = 120 / 3 = 40</code>, and because <code>60 &gt; 40</code>, <code>max</code> updates directly to <code>60</code>.'
+      },
+      {
+        title: 'Step 2 — Delete &lt;g1, 20&gt; (Value &lt; Current Max)',
+        op: 'DELETE &lt;g1, 20&gt; from R',
+        baseRows: [
+          { id: 'r1', val: '&lt;g1, 20&gt; (DELETED)', cls: 'del' },
+          { id: 'r2', val: '&lt;g1, 40&gt;', cls: '' },
+          { id: 'r3', val: '&lt;g1, 60&gt;', cls: '' }
+        ],
+        viewCols: ['Group G', 'count', 'sum', 'avg = sum/cnt', 'max'],
+        viewRows: [
+          { cells: ['g1', '3 &rarr; 2', '120 &rarr; 100', '50', '60 (unchanged)'], cls: 'chg' }
+        ],
+        explain: 'Still completely cheap: <code>count</code> decrements to 2, <code>sum</code> becomes <code>120 &minus; 20 = 100</code>, <code>avg = 100 / 2 = 50</code>. Because <code>20 &lt; max (60)</code>, <code>max</code> stays <code>60</code> without touching other base rows.'
+      },
+      {
+        title: 'Step 3 — Delete &lt;g1, 60&gt; (Value = Current Max!)',
+        op: 'DELETE &lt;g1, 60&gt; from R',
+        baseRows: [
+          { id: 'r2', val: '&lt;g1, 40&gt;', cls: '' },
+          { id: 'r3', val: '&lt;g1, 60&gt; (DELETED = MAX!)', cls: 'del' }
+        ],
+        viewCols: ['Group G', 'count', 'sum', 'avg = sum/cnt', 'max'],
+        viewRows: [
+          { cells: ['g1', '2 &rarr; 1', '100 &rarr; 40', '40', 'RECOMPUTE &rarr; 40'], cls: 'del' }
+        ],
+        explain: '<code>count</code> becomes 1, <code>sum</code> becomes <code>40</code>, and <code>avg = 40</code> trivially. However, because the deleted tuple matched <code>max(a) = 60</code> and <code>count &gt; 0</code>, the DBMS <strong>must scan group g1 in the base table to recompute the new max (40)</strong>&mdash;which requires substantial work. (Had <code>count</code> reached 0, group <code>g1</code> would simply be removed.)'
+      }
+    ]
+  };
+
+  let ivmMode = 'proj';
+  let ivmIdx = 0;
+  function renderIVM() {
+    const steps = ivmData[ivmMode];
+    const s = steps[ivmIdx];
+    document.getElementById('ivmStepLabel').textContent = `Step ${ivmIdx} / ${steps.length - 1}`;
+    document.getElementById('ivmPrev').disabled = ivmIdx === 0;
+    document.getElementById('ivmNext').disabled = ivmIdx === steps.length - 1;
+    document.getElementById('ivmModeProj').classList.toggle('active-tab', ivmMode === 'proj');
+    document.getElementById('ivmModeAgg').classList.toggle('active-tab', ivmMode === 'agg');
+
+    const rowStyle = (cls) => {
+      if (cls === 'del') return 'background:#fef2f2;color:#991b1b;font-weight:700;';
+      if (cls === 'ins') return 'background:#ecfdf5;color:#065f46;font-weight:700;';
+      if (cls === 'chg') return 'background:#fffbeb;color:#92400e;font-weight:700;';
+      return '';
+    };
+
+    const baseHtml = s.baseRows.map(r => `<tr style="${rowStyle(r.cls)}"><td><code>${r.id}</code></td><td>${r.val}</td></tr>`).join('');
+    const viewHead = s.viewCols.map(c => `<th>${c}</th>`).join('');
+    const viewHtml = s.viewRows.map(r => `<tr style="${rowStyle(r.cls)}">${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+    document.getElementById('ivmContent').innerHTML = `
+      <p style="margin-bottom:10px;"><strong>${s.title}</strong> &mdash; <code>${s.op}</code></p>
+      <div class="grid-2" style="margin-top:0;">
+        <div class="card">
+          <h4>Base Relation State</h4>
+          <table><thead><tr><th>Tuple</th><th>Values</th></tr></thead><tbody>${baseHtml}</tbody></table>
+        </div>
+        <div class="card">
+          <h4>Materialized View State</h4>
+          <table><thead><tr>${viewHead}</tr></thead><tbody>${viewHtml}</tbody></table>
+        </div>
+      </div>
+      <div class="step-explain" style="margin-top:8px;">${s.explain}</div>`;
+  }
+  document.getElementById('ivmModeProj').addEventListener('click', () => { ivmMode = 'proj'; ivmIdx = 0; renderIVM(); });
+  document.getElementById('ivmModeAgg').addEventListener('click', () => { ivmMode = 'agg'; ivmIdx = 0; renderIVM(); });
+  document.getElementById('ivmPrev').addEventListener('click', () => { if (ivmIdx > 0) { ivmIdx--; renderIVM(); } });
+  document.getElementById('ivmNext').addEventListener('click', () => { if (ivmIdx < ivmData[ivmMode].length - 1) { ivmIdx++; renderIVM(); } });
+  renderIVM();
+
+  /* ========== WIDGET 4: SELECT & JOIN COST FORMULA EXPLORER ========== */
+  let calcTab = 'sel';
+  const selState = { r: 2000, b: 100, bfr: 20, ndv: 200, x: 2, bI1: 4 };
+  const joinState = { rR: 10, bR: 1, rS: 50, bS: 5, ndvA: 50, ndvB: 50, bfrRS: 5, nB: 3, xB: 2, sB: 1 };
+
+  function fmt(n) {
+    if (!Number.isFinite(n)) return '&mdash;';
+    return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
+  }
+
+  function renderCalc() {
+    document.getElementById('calcTabSel').classList.toggle('active-tab', calcTab === 'sel');
+    document.getElementById('calcTabJoin').classList.toggle('active-tab', calcTab === 'join');
+    const body = document.getElementById('calcBody');
+
+    if (calcTab === 'sel') {
+      body.innerHTML = `
+        <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:10px;">Adjust catalog parameters (initialized to Q2's <code>PROJECT</code> table &amp; <code>PROJ_PLOC</code> index) to see how every <strong>SELECT</strong> formula responds:</p>
+        <div class="calc-inputs">
+          <div class="calc-field"><label for="s_r">Records (r)</label><input id="s_r" type="number" min="1" value="${selState.r}"></div>
+          <div class="calc-field"><label for="s_b">Blocks (b)</label><input id="s_b" type="number" min="1" value="${selState.b}"></div>
+          <div class="calc-field"><label for="s_bfr">Blocking factor (bfr)</label><input id="s_bfr" type="number" min="1" value="${selState.bfr}"></div>
+          <div class="calc-field"><label for="s_ndv">NDV(A, R)</label><input id="s_ndv" type="number" min="1" value="${selState.ndv}"></div>
+          <div class="calc-field"><label for="s_x">Index levels (x)</label><input id="s_x" type="number" min="1" value="${selState.x}"></div>
+          <div class="calc-field"><label for="s_bI1">1st-level idx blks (b<sub>I1</sub>)</label><input id="s_bI1" type="number" min="1" value="${selState.bI1}"></div>
+        </div>
+        <div id="selResults"></div>`;
+      ['r', 'b', 'bfr', 'ndv', 'x', 'bI1'].forEach(k => {
+        document.getElementById('s_' + k).addEventListener('input', (e) => {
+          selState[k] = Math.max(1, Number(e.target.value) || 1);
+          updateSelResults();
+        });
+      });
+      updateSelResults();
+    } else {
+      body.innerHTML = `
+        <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:10px;">Adjust catalog parameters (initialized to Q2's <code>TEMP1 &#x22C8; DEPARTMENT</code>) to compare <strong>J1&ndash;J4</strong>, <strong>Semi-Join</strong>, and <strong>Anti-Join</strong>:</p>
+        <div class="calc-inputs">
+          <div class="calc-field"><label for="j_rR">|R| (outer rows)</label><input id="j_rR" type="number" min="1" value="${joinState.rR}"></div>
+          <div class="calc-field"><label for="j_bR">b<sub>R</sub> (outer blks)</label><input id="j_bR" type="number" min="1" value="${joinState.bR}"></div>
+          <div class="calc-field"><label for="j_rS">|S| (inner rows)</label><input id="j_rS" type="number" min="1" value="${joinState.rS}"></div>
+          <div class="calc-field"><label for="j_bS">b<sub>S</sub> (inner blks)</label><input id="j_bS" type="number" min="1" value="${joinState.bS}"></div>
+          <div class="calc-field"><label for="j_ndvA">NDV(A, R)</label><input id="j_ndvA" type="number" min="1" value="${joinState.ndvA}"></div>
+          <div class="calc-field"><label for="j_ndvB">NDV(B, S)</label><input id="j_ndvB" type="number" min="1" value="${joinState.ndvB}"></div>
+          <div class="calc-field"><label for="j_bfrRS">bfr<sub>RS</sub></label><input id="j_bfrRS" type="number" min="1" value="${joinState.bfrRS}"></div>
+          <div class="calc-field"><label for="j_nB">Buffers (n<sub>B</sub> &ge; 3)</label><input id="j_nB" type="number" min="3" value="${joinState.nB}"></div>
+          <div class="calc-field"><label for="j_xB">Index levels (x<sub>B</sub>)</label><input id="j_xB" type="number" min="1" value="${joinState.xB}"></div>
+          <div class="calc-field"><label for="j_sB">Sel. card. (s<sub>B</sub>)</label><input id="j_sB" type="number" min="1" value="${joinState.sB}"></div>
+        </div>
+        <div id="joinResults"></div>`;
+      ['rR', 'bR', 'rS', 'bS', 'ndvA', 'ndvB', 'bfrRS', 'nB', 'xB', 'sB'].forEach(k => {
+        document.getElementById('j_' + k).addEventListener('input', (e) => {
+          const minVal = k === 'nB' ? 3 : 1;
+          joinState[k] = Math.max(minVal, Number(e.target.value) || minVal);
+          updateJoinResults();
+        });
+      });
+      updateJoinResults();
+    }
+  }
+
+  function updateSelResults() {
+    const { r, b, bfr, ndv, x, bI1 } = selState;
+    const sl = 1 / ndv;
+    const s = r * sl;
+    const rows = [
+      { m: 'S1a (Linear search, nonkey)', f: 'b', v: b, g: 'nonkey' },
+      { m: 'S1b (Linear search, key avg)', f: 'b / 2', v: b / 2, g: 'key' },
+      { m: 'S2 (Binary search, nonkey)', f: 'log<sub>2</sub>(b) + &lceil;s/bfr&rceil; &minus; 1', v: Math.log2(b) + Math.ceil(s / bfr) - 1, g: 'nonkey' },
+      { m: 'S2 (Binary search, key s=1)', f: 'log<sub>2</sub>(b)', v: Math.log2(b), g: 'key' },
+      { m: 'S3a (Primary index, key)', f: 'x + 1', v: x + 1, g: 'key' },
+      { m: 'S3b (Hash key, static/linear)', f: '1', v: 1, g: 'key' },
+      { m: 'S4 (Ordering index, range)', f: 'x + b / 2', v: x + b / 2, g: 'range' },
+      { m: 'S5 (Clustering index, nonkey eq)', f: 'x + &lceil;s / bfr&rceil;', v: x + Math.ceil(s / bfr), g: 'nonkey' },
+      { m: 'S6a (Secondary B+ tree, key eq)', f: 'x + 1', v: x + 1, g: 'key' },
+      { m: 'S6a (Secondary B+ tree, nonkey eq)', f: 'x + 1 + s', v: x + 1 + s, g: 'nonkey' },
+      { m: 'S6b (Secondary B+ tree, range)', f: 'x + b<sub>I1</sub>/2 + r/2', v: x + bI1 / 2 + r / 2, g: 'range' }
+    ];
+    const minNonkey = Math.min(...rows.filter(rw => rw.g === 'nonkey').map(rw => rw.v));
+    document.getElementById('selResults').innerHTML = `
+      <p style="font-size:13.5px;margin-bottom:8px;">Derived: <strong>Selectivity <span class="math">sl</span> = 1 / ${ndv} = ${sl.toFixed(4)}</strong> &nbsp;|&nbsp; <strong>Selection cardinality <span class="math">s = sl &times; r</span> = ${fmt(s)} records</strong> (Lowest nonkey equality method highlighted)</p>
+      <div class="table-wrap" style="margin:0;">
+        <table>
+          <thead><tr><th>Method</th><th>Formula</th><th class="num">Est. Block Accesses</th></tr></thead>
+          <tbody>
+            ${rows.map(rw => `<tr class="${rw.g === 'nonkey' && rw.v === minNonkey ? 'winner-row' : ''}"><td>${rw.m}</td><td><span class="math">${rw.f}</span></td><td class="num">${fmt(rw.v)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function updateJoinResults() {
+    const { rR, bR, rS, bS, ndvA, ndvB, bfrRS, nB, xB, sB } = joinState;
+    const js = 1 / Math.max(ndvA, ndvB);
+    const jc = js * rR * rS;
+    const W = jc / bfrRS;
+    const semiJs = Math.min(1, ndvB / ndvA);
+    const antiJs = 1 - semiJs;
+
+    const rows = [
+      { m: 'J1: Nested-loop (3 buffers, R outer)', f: 'b<sub>R</sub> + (b<sub>R</sub> &times; b<sub>S</sub>) + W', v: bR + bR * bS + W },
+      { m: `J1: Nested-loop (n<sub>B</sub> = ${nB} buffers, R outer)`, f: 'b<sub>R</sub> + &lceil;b<sub>R</sub>/(n<sub>B</sub>&minus;2)&rceil;&middot;b<sub>S</sub> + W', v: bR + Math.ceil(bR / (nB - 2)) * bS + W },
+      { m: 'J2a: Index NLJ (secondary idx on S.B)', f: 'b<sub>R</sub> + |R|&middot;(x<sub>B</sub> + 1 + s<sub>B</sub>) + W', v: bR + rR * (xB + 1 + sB) + W },
+      { m: 'J3a: Sort-merge join (if pre-sorted)', f: 'b<sub>R</sub> + b<sub>S</sub> + W', v: bR + bS + W },
+      { m: 'J4: Partition-hash join', f: '3&middot;(b<sub>R</sub> + b<sub>S</sub>) + W', v: 3 * (bR + bS) + W }
+    ];
+    const minV = Math.min(...rows.map(rw => rw.v));
+    document.getElementById('joinResults').innerHTML = `
+      <p style="font-size:13.5px;margin-bottom:8px;">Derived: <strong>js = 1 / max(${ndvA}, ${ndvB}) = ${js.toFixed(5)}</strong> &nbsp;|&nbsp; <strong>jc = ${fmt(jc)} rows</strong> &nbsp;|&nbsp; <strong>Output write W = ${fmt(W)} blocks</strong></p>
+      <div class="table-wrap" style="margin:0 0 10px;">
+        <table>
+          <thead><tr><th>Join Algorithm</th><th>Formula</th><th class="num">Est. Block Accesses</th></tr></thead>
+          <tbody>
+            ${rows.map(rw => `<tr class="${rw.v === minV ? 'winner-row' : ''}"><td>${rw.m}</td><td><span class="math">${rw.f}</span></td><td class="num">${fmt(rw.v)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="step-explain" style="font-size:13.5px;">
+        <strong>Semi-Join &amp; Anti-Join (treating R as T1, S as T2):</strong>
+        Semi-join <span class="math">js = MIN(1, ${ndvB}/${ndvA}) = ${semiJs.toFixed(3)}</span>, <span class="math">jc = ${fmt(rR * semiJs)}</span> rows &nbsp;|&nbsp;
+        Anti-join <span class="math">js = 1 &minus; ${semiJs.toFixed(3)} = ${antiJs.toFixed(3)}</span>, <span class="math">jc = ${fmt(rR * antiJs)}</span> rows.
+      </div>`;
+  }
+
+  document.getElementById('calcTabSel').addEventListener('click', () => { calcTab = 'sel'; renderCalc(); });
+  document.getElementById('calcTabJoin').addEventListener('click', () => { calcTab = 'join'; renderCalc(); });
+  renderCalc();
+
+  /* ========== WIDGET 5: Q2 COST-BASED OPTIMIZATION STEPPER ========== */
+  const cbSteps = [
+    {
+      label: 'Step 1 / 4',
+      title: 'Step 1: Selection on PROJECT (Plocation = \'Stafford\') &rarr; TEMP1',
+      html: `<p><strong>Compare access paths for <code>PROJECT</code>:</strong></p>
+             <ul>
+               <li><strong>Table scan (S1a):</strong> <code>Blocks(PROJECT)</code> = <strong>100 block accesses</strong>.</li>
+               <li><strong><code>PROJ_PLOC</code> index (nonunique):</strong> <code>Blevel = 1</code> &rArr; total levels <span class="math">x = 2</span> (root + leaf). Selectivity <span class="math">sl = 1 / 200</span>, so <span class="math">s = (1/200) &times; 2000 = 10</span> records. Textbook cost = <span class="math">x + s = 2 + 10 =</span> <strong>12 block accesses</strong> <em>(Slide 19-34's +1 pointer block would give 13)</em>.</li>
+             </ul>
+             <p><strong>Winner:</strong> Index access (12). Blocking factor <span class="math">bfr = 2000 / 100 = 20</span> rows/block, so 10 rows materialize into <code>TEMP1</code> = <strong>1 block</strong>.</p>`,
+      running: '12 (index) + 1 (write TEMP1) = 13'
+    },
+    {
+      label: 'Step 2 / 4',
+      title: 'Step 2: First Join (TEMP1 &#x22C8;<sub>Dnum=Dnumber</sub> DEPARTMENT) &rarr; TEMP2',
+      html: `<p><code>DEPARTMENT</code> has <strong>no index</strong> (5 blocks), so only table scan is available for it. Using nested-loop join with <code>TEMP1</code> (1 block) as outer relation and <code>DEPARTMENT</code> (5 blocks) as inner relation:</p>
+             <ul>
+               <li><code>TEMP1</code> fits completely in the available buffer, so <code>DEPARTMENT</code>'s 5 blocks are read only once: <span class="math">1 + 5 =</span> <strong>6 block accesses</strong>.</li>
+               <li>Because <code>Dnumber</code> is the key of <code>DEPARTMENT</code>, each of the 10 rows in <code>TEMP1</code> joins with at most 1 department &rArr; <code>TEMP2</code> has <strong>10 rows</strong>.</li>
+               <li>With assumed blocking factor <span class="math">bfr<sub>TEMP2</sub> = 5</span> rows/block, writing <code>TEMP2</code> takes <span class="math">10 / 5 =</span> <strong>2 blocks</strong>.</li>
+             </ul>`,
+      running: '13 + 6 (join) + 2 (write TEMP2) = 21'
+    },
+    {
+      label: 'Step 3 / 4',
+      title: 'Step 3: Second Join (TEMP2 &#x22C8;<sub>Mgr_ssn=Ssn</sub> EMPLOYEE)',
+      html: `<p><code>EMPLOYEE</code> has the unique index <code>EMP_SSN</code> (<code>Blevel = 1</code> &rArr; <span class="math">x = 2</span> levels). Use a <strong>single-loop (index-based nested-loop) join</strong> with <code>TEMP2</code> as outer:</p>
+             <ul>
+               <li>Read all blocks of <code>TEMP2</code>: <strong>2 block accesses</strong>.</li>
+               <li>For each of the 10 rows in <code>TEMP2</code> (5 rows per block), probe <code>EMP_SSN</code>: root + leaf + data block = <span class="math">x + 1 = 3</span> block accesses per lookup.</li>
+               <li>Total probing cost: <span class="math">10 &times; 3 = 30</span> blocks &rArr; <span class="math">2 + 30 =</span> <strong>32 block accesses</strong> for this join.</li>
+             </ul>`,
+      running: '21 + 32 (index NLJ) = 53'
+    },
+    {
+      label: 'Step 4 / 4',
+      title: 'Step 4: Final PROJECT (Pipelined) &amp; Total Plan Cost',
+      html: `<p>The final projection <code>&pi;<sub>Pnumber, Dnum, Lname, Address, Bdate</sub></code> is <strong>pipelined</strong> directly from the output of the second join, requiring <strong>0 extra block accesses</strong>.</p>
+             <p><strong>Total Estimated Cost for Join Order (1):</strong></p>
+             <ul>
+               <li><strong>Including temporary file writes:</strong> <span class="math">12 + 1 + 6 + 2 + 32 + 0 =</span> <strong>53 block accesses</strong> (or <strong>54</strong> with Slide 19-34's +1 pointer block).</li>
+               <li><strong>Excluding temp write blocks:</strong> <span class="math">12 + 6 + 32 =</span> <strong>50 block accesses</strong>.</li>
+             </ul>
+             <p>The optimizer repeats this cost estimation for the other three valid left-deep join orders and selects the lowest-cost plan.</p>`,
+      running: 'Total = 53 blks (50 excl. temp writes)'
+    }
+  ];
+
+  let cbIdx = 0;
+  function renderCB() {
+    const s = cbSteps[cbIdx];
+    document.getElementById('cbStepLabel').textContent = s.label;
+    document.getElementById('cbPrev').disabled = cbIdx === 0;
+    document.getElementById('cbNext').disabled = cbIdx === cbSteps.length - 1;
+    document.getElementById('cbExplain').innerHTML = `<h4>${s.title}</h4>${s.html}`;
+
+    const st = (stepNum) => {
+      if (cbIdx === stepNum) return { fill: '#dbeafe', stroke: '#2563eb', txt: '#1e3a8a' };
+      if (cbIdx > stepNum) return { fill: '#dcfce7', stroke: '#16a34a', txt: '#14532d' };
+      return { fill: '#f8fafc', stroke: '#94a3b8', txt: '#475569' };
+    };
+    const s0 = st(0), s1 = st(1), s2 = st(2), s3 = st(3);
+
+    document.getElementById('cbSvgStage').innerHTML = `
+      <svg viewBox="0 0 460 285" width="460" height="285" role="img" aria-label="Q2 Cost-Based Optimization Steps">
+        <!-- Edges -->
+        <line x1="230" y1="36" x2="230" y2="58" stroke="#475569" stroke-width="1.8"/>
+        <line x1="195" y1="90" x2="145" y2="124" stroke="#475569" stroke-width="1.8"/>
+        <line x1="275" y1="90" x2="365" y2="124" stroke="#475569" stroke-width="1.8"/>
+        <line x1="125" y1="156" x2="95" y2="192" stroke="#475569" stroke-width="1.8"/>
+        <line x1="165" y1="156" x2="245" y2="194" stroke="#475569" stroke-width="1.8"/>
+        <line x1="95" y1="224" x2="95" y2="244" stroke="#475569" stroke-width="1.8"/>
+
+        <!-- Step 4: PROJECT -->
+        <rect x="75" y="8" width="310" height="28" rx="6" fill="${s3.fill}" stroke="${s3.stroke}" stroke-width="2"/>
+        <text x="230" y="26" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s3.txt}">4. &pi; (Pipelined) &mdash; 0 blks</text>
+
+        <!-- Step 3: Join 2 -->
+        <rect x="115" y="58" width="230" height="32" rx="6" fill="${s2.fill}" stroke="${s2.stroke}" stroke-width="2"/>
+        <text x="230" y="73" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s2.txt}">3. &#x22C8; Mgr_ssn=Ssn (Index NLJ)</text>
+        <text x="230" y="85" text-anchor="middle" font-size="10.2" fill="${s2.txt}">2 + 10&times;3 = 32 blks</text>
+
+        <!-- TEMP2 label -->
+        <rect x="82" y="96" width="128" height="20" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.2"/>
+        <text x="146" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">TEMP2: 10 rows (2 blks)</text>
+
+        <!-- Step 2: Join 1 -->
+        <rect x="42" y="124" width="206" height="32" rx="6" fill="${s1.fill}" stroke="${s1.stroke}" stroke-width="2"/>
+        <text x="145" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s1.txt}">2. &#x22C8; Dnum=Dnumber (NLJ)</text>
+        <text x="145" y="151" text-anchor="middle" font-size="10.2" fill="${s1.txt}">1 + 5 = 6 blks (+2 write)</text>
+
+        <!-- TEMP1 label -->
+        <rect x="18" y="164" width="144" height="20" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.2"/>
+        <text x="90" y="177" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">TEMP1: 10 rows (1 blk)</text>
+
+        <!-- Step 1: Selection -->
+        <rect x="8" y="192" width="176" height="32" rx="6" fill="${s0.fill}" stroke="${s0.stroke}" stroke-width="2"/>
+        <text x="96" y="207" text-anchor="middle" font-size="11.2" font-weight="700" fill="${s0.txt}">1. &sigma; Plocation='Stafford'</text>
+        <text x="96" y="219" text-anchor="middle" font-size="10.2" fill="${s0.txt}">PROJ_PLOC: 12 blks (+1 wr)</text>
+
+        <!-- Base relations -->
+        <rect x="26" y="244" width="138" height="24" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="95" y="260" text-anchor="middle" font-size="11" font-weight="700">PROJECT (100 blks)</text>
+
+        <rect x="192" y="196" width="136" height="26" rx="13" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="260" y="213" text-anchor="middle" font-size="11" font-weight="700">DEPARTMENT (5 blks)</text>
+
+        <rect x="304" y="124" width="148" height="32" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="378" y="138" text-anchor="middle" font-size="11" font-weight="700">EMPLOYEE (2,000 blks)</text>
+        <text x="378" y="151" text-anchor="middle" font-size="9.8" fill="#1d4ed8">EMP_SSN unique, x=2</text>
+
+        <!-- Running total badge -->
+        <rect x="210" y="252" width="242" height="24" rx="6" fill="#0f172a"/>
+        <text x="331" y="268" text-anchor="middle" font-size="11" font-weight="700" fill="#e2e8f0">Running: ${s.running}</text>
+      </svg>`;
+  }
+  document.getElementById('cbPrev').addEventListener('click', () => { if (cbIdx > 0) { cbIdx--; renderCB(); } });
+  document.getElementById('cbNext').addEventListener('click', () => { if (cbIdx < cbSteps.length - 1) { cbIdx++; renderCB(); } });
+  renderCB();
+
+  /* ========== 10 EXAM-STYLE QUESTIONS ========== */
+  const quizData = [
+    {
+      q: '1. Query Graphs vs. Query Trees: Explain how a query graph and a query tree represent a query differently, why RDBMS optimizers prefer query trees, and why the initial (canonical) query tree is never executed directly.',
+      a: `<p>A <strong>query graph</strong> corresponds to a <em>relational calculus</em> expression (relations as single circles, constants as double circles, conditions as edges, retrieved attributes in square brackets) and is order-independent&mdash;it does not indicate which operations to perform first. A <strong>query tree</strong> corresponds to a <em>relational algebra</em> expression (input relations as leaves, operations as internal nodes) and explicitly defines a bottom-up <strong>order of operations</strong>, which is why RDBMS optimizers prefer it.</p>
+          <p>The <strong>initial (canonical) query tree</strong> applies the Cartesian product (&times;) of all relations in the <code>FROM</code> clause before applying any <code>WHERE</code> filters or <code>PROJECT</code> lists, creating enormous intermediate files (multiplicative in input sizes). Therefore it is only a simple starting point for heuristic transformation and is never executed directly.</p>`
+    },
+    {
+      q: '2. Tracing Heuristic Tree Optimization (Query Q): Starting from the canonical query tree for Query Q (finding last names of employees born after 1957 working on project \'Aquarius\'), trace steps (b) through (e). Why are PROJECT and EMPLOYEE swapped in step (c)?',
+      a: `<ol>
+            <li><strong>(b) Push <code>SELECT</code> down:</strong> Break the conjunctive predicate into individual selections; push <code>&sigma;<sub>Bdate&gt;'1957-12-31'</sub></code> directly onto <code>EMPLOYEE</code>, <code>&sigma;<sub>Pname='Aquarius'</sub></code> onto <code>PROJECT</code>, and move each join condition directly above the Cartesian product that brings its two relations together.</li>
+            <li><strong>(c) Execute the most restrictive <code>SELECT</code> first:</strong> Swap <code>PROJECT</code> and <code>EMPLOYEE</code> so <code>&sigma;<sub>Pname='Aquarius'</sub>(PROJECT)</code> (which yields only <strong>1 record</strong>) is combined with <code>WORKS_ON</code> before involving <code>EMPLOYEE</code> (where many rows satisfy <code>Bdate &gt; '1957-12-31'</code>).</li>
+            <li><strong>(d) Convert <code>(&times;, &sigma;<sub>join</sub>)</code> to <code>JOIN</code>:</strong> Replace each Cartesian product plus join selection with <code>&#x22C8;<sub>Pnumber=Pno</sub></code> and <code>&#x22C8;<sub>Essn=Ssn</sub></code>.</li>
+            <li><strong>(e) Push <code>PROJECT</code> down:</strong> Keep only needed attributes at each intermediate step (<code>Pnumber</code> from <code>PROJECT</code>, <code>Essn, Pno</code> from <code>WORKS_ON</code>, <code>Essn</code> after the first join, and <code>Ssn, Lname</code> from <code>EMPLOYEE</code>) to reduce column width as well as row count.</li>
+          </ol>`
+    },
+    {
+      q: '3. Relational Algebra Equivalence Rules: State the four transformation rules from Slide 19-15. Under what exact condition does &pi; commute with &sigma;? Give a concrete counterexample where commuting them is invalid.',
+      a: `<ol>
+            <li><strong>Cascade of &sigma;:</strong> <span class="math">&sigma;<sub>c1 AND &hellip; AND cn</sub>(R) &equiv; &sigma;<sub>c1</sub>(&hellip;(&sigma;<sub>cn</sub>(R))&hellip;)</span></li>
+            <li><strong>Commutativity of &sigma;:</strong> <span class="math">&sigma;<sub>c1</sub>(&sigma;<sub>c2</sub>(R)) &equiv; &sigma;<sub>c2</sub>(&sigma;<sub>c1</sub>(R))</span></li>
+            <li><strong>Cascade of &pi;:</strong> <span class="math">&pi;<sub>List1</sub>(&pi;<sub>List2</sub>(&hellip;(&pi;<sub>Listn</sub>(R))&hellip;)) &equiv; &pi;<sub>List1</sub>(R)</span></li>
+            <li><strong>Commuting &sigma; with &pi;:</strong> <span class="math">&pi;<sub>A1,&hellip;,An</sub>(&sigma;<sub>c</sub>(R)) &equiv; &sigma;<sub>c</sub>(&pi;<sub>A1,&hellip;,An</sub>(R))</span></li>
+          </ol>
+          <p><strong>Condition:</strong> Commuting &sigma; with &pi; is valid <em>only if</em> selection condition <span class="math">c</span> references exclusively attributes present in the projection list <span class="math">{A<sub>1</sub>, &hellip;, A<sub>n</sub>}</span>. <strong>Counterexample:</strong> <span class="math">&pi;<sub>Lname</sub>(&sigma;<sub>Bdate&gt;'1957-12-31'</sub>(EMPLOYEE))</span> cannot be rewritten as <span class="math">&sigma;<sub>Bdate&gt;'1957-12-31'</sub>(&pi;<sub>Lname</sub>(EMPLOYEE))</span> because <code>Bdate</code> is discarded by the inner projection before <code>&sigma;</code> can test it.</p>`
+    },
+    {
+      q: '4. Materialized vs. Pipelined Execution: Using Query Q1 (&pi;<sub>Fname,Lname,Address</sub>(&sigma;<sub>Dname=\'Research\'</sub>(DEPARTMENT) &#x22C8;<sub>Dnumber=Dno</sub> EMPLOYEE)), explain the difference between materialized evaluation and pipelined evaluation and why pipelining is preferred whenever feasible.',
+      a: `<p>In <strong>materialized evaluation</strong>, the entire result of an operator (such as <code>&sigma;</code> or <code>&#x22C8;</code>) is computed and physically written to disk as a temporary relation, and the next operator (such as <code>&#x22C8;</code> or <code>&pi;</code>) reads that temporary file back from disk.</p>
+          <p>In <strong>pipelined evaluation</strong>, as selected <code>DEPARTMENT</code> tuples are produced by <code>&sigma;</code>, they are placed into a main-memory buffer and immediately consumed by the <code>JOIN</code> algorithm; tuples produced by the <code>JOIN</code> are likewise streamed directly to <code>PROJECT</code>. Pipelining is preferred because it eliminates the disk I/O cost of writing intermediate relations to disk and reading them back.</p>`
+    },
+    {
+      q: '5. Subquery Unnesting (EXISTS vs. IN): Why can a correlated EXISTS subquery on DEPARTMENT.Dnumber = E.Dno be unnested into an inner join, whereas SELECT COUNT(*) FROM DEPARTMENT D WHERE D.Dnumber IN (SELECT E.Dno FROM EMPLOYEE E WHERE E.Salary > 200000) must be unnested using a semi-join instead of an inner join?',
+      a: `<p>In the <code>EXISTS</code> query, <code>D.Dnumber</code> is a <strong>unique key</strong> of <code>DEPARTMENT</code> and the predicate is an equi-join, so each outer <code>EMPLOYEE</code> tuple matches <em>at most one</em> <code>DEPARTMENT</code> tuple&mdash;an inner join preserves the exact row multiplicity.</p>
+          <p>In the <code>IN</code> query, <code>E.Dno</code> is <strong>not unique</strong> in <code>EMPLOYEE</code>. An inner join would duplicate a <code>DEPARTMENT</code> tuple for every high-earning employee in that department, inflating <code>COUNT(*)</code> and producing a <strong>wrong result</strong>. Because an <code>IN</code> subquery acts purely as a filter (it can never return more rows than <code>DEPARTMENT</code> has), it must be unnested with a <strong>semi-join</strong>, which returns each matching outer row at most once.</p>`
+    },
+    {
+      q: '6. View Merging & GROUP-BY Trade-Off: Why can simple select-project-join (SPJ) inline views always be merged with the outer query block, and what two optimization advantages does merging unlock? Why is GROUP-BY view-merging decided by cost estimation instead?',
+      a: `<p>Simple SPJ views preserve equivalence when their tables and predicates are folded into the outer <code>FROM</code> and <code>WHERE</code> clauses. Merging unlocks two advantages: (1) <strong>more join orderings</strong> across all base tables (instead of being forced to evaluate the view separately), and (2) <strong>use of base-table indexes</strong> (e.g., index-based nested-loop joins on <code>DEPT.Dno</code> and <code>BLDG.Bldg_id</code>, which cannot be used on an unindexed materialized view <code>V</code>).</p>
+          <p>For <strong><code>GROUP-BY</code> views</strong>, merging has a cost trade-off: delaying <code>GROUP BY</code> until after joins reduces the number of rows entering <code>GROUP BY</code> when the joins have <em>low join selectivity</em>, whereas running <code>GROUP BY</code> early (not merging) shrinks the relation entering the joins when grouping collapses many rows per group. Thus, the optimizer must compare estimated costs with and without merging.</p>`
+    },
+    {
+      q: '7. Tracing Incremental View Maintenance (IVM): (a) Given V = &pi;<sub>Sex, Salary</sub>(EMPLOYEE) with tuples &lt;M, 50000&gt; (count=2) and &lt;F, 50000&gt; (count=1), trace deleting t<sub>5</sub>=&lt;M, 50000&gt;, deleting t<sub>23</sub>=&lt;F, 50000&gt;, and inserting t<sub>77</sub>=&lt;M, 50000&gt;. (b) In an aggregation view maintaining MAX(A) per group, what happens when a deleted tuple has R.A &lt; max(a) vs. R.A = max(a)?',
+      a: `<p><strong>(a) Projection IVM trace:</strong></p>
+          <ol>
+            <li>Delete <code>t5 = &lt;M, 50000&gt;</code>: decrement count of <code>&lt;M, 50000&gt;</code> from 2 to 1. Count &gt; 0, so the view tuples are <strong>unchanged</strong>.</li>
+            <li>Delete <code>t23 = &lt;F, 50000&gt;</code>: decrement count of <code>&lt;F, 50000&gt;</code> from 1 to 0. Because count reached 0, <strong>drop <code>&lt;F, 50000&gt;</code> from the view</strong>.</li>
+            <li>Insert <code>t77 = &lt;M, 50000&gt;</code>: tuple already exists in the view, so increment its count from 1 to 2 (no new row added under <code>DISTINCT</code>).</li>
+          </ol>
+          <p><strong>(b) Aggregation <code>MAX(A)</code> on delete:</strong> If the deleted tuple has <span class="math">R.A &lt; max(a)</span>, only the group's <code>count</code> is decremented. If <span class="math">R.A = max(a)</span>, decrement <code>count</code>: if <code>count</code> becomes 0, remove the group; otherwise, the tuple holding the current maximum was deleted, so the DBMS must <strong>recompute the new maximum for that group from the base table</strong> (substantial work).</p>`
+    },
+    {
+      q: '8. SELECT Cost Formula Calculation: Suppose a file has r = 10,000 records, b = 2,000 blocks, bfr = 5, and a nonkey secondary B+-tree index on attribute Dno with x = 2 levels, b<sub>I1</sub> = 4 first-level blocks, and NDV(Dno) = 125. Compute the estimated block accesses for: (a) &sigma;<sub>Dno=5</sub> using S1a vs. S6a, and (b) &sigma;<sub>Dno&gt;5</sub> using S1a vs. S6b. Which method wins in each case?',
+      a: `<p>First compute selectivity and selection cardinality for <code>Dno</code>: <span class="math">sl = 1 / 125 = 0.008</span>, and <span class="math">s = sl &times; r = 10,000 / 125 = 80</span> records.</p>
+          <ul>
+            <li><strong>(a) Equality <code>Dno = 5</code>:</strong>
+              <ul>
+                <li><strong>S1a (Linear search):</strong> <span class="math">C<sub>S1a</sub> = b =</span> <strong>2,000 blocks</strong>.</li>
+                <li><strong>S6a (Secondary index, nonkey):</strong> <span class="math">C<sub>S6a</sub> = x + 1 + s = 2 + 1 + 80 =</span> <strong>83 blocks</strong> (note: textbook omits +1 in some examples giving 82; either way <strong>S6a wins decisively</strong>).</li>
+              </ul>
+            </li>
+            <li><strong>(b) Range <code>Dno &gt; 5</code>:</strong>
+              <ul>
+                <li><strong>S1a (Linear search):</strong> <span class="math">C<sub>S1a</sub> = b =</span> <strong>2,000 blocks</strong>.</li>
+                <li><strong>S6b (Secondary index, range):</strong> <span class="math">C<sub>S6b</sub> = x + b<sub>I1</sub>/2 + r/2 = 2 + 4/2 + 10,000/2 = 2 + 2 + 5,000 =</span> <strong>5,004 blocks</strong>.</li>
+                <li><strong>Winner:</strong> <strong>Linear search (S1a) wins</strong>, because a nonclustering index range scan may perform a separate random disk access for every matching record.</li>
+              </ul>
+            </li>
+          </ul>`
+    },
+    {
+      q: '9. JOIN Cost Formulas, Slide Error Check & Semi/Anti-Join: (a) For R &#x22C8; S with b<sub>R</sub> = 13, |R| = 125, b<sub>S</sub> = 2,000, |S| = 10,000, js = 1/125, bfr<sub>RS</sub> = 4, calculate J1 (with n<sub>B</sub> = 3 and n<sub>B</sub> = 10 buffers, R outer) and J4 (partition-hash join). Which term in J1 is the output write cost? (b) For T1 (|T1|=1,000, NDV(X,T1)=100) and T2 (NDV(Y,T2)=40), compute js and jc for semi-join and anti-join.',
+      a: `<p><strong>(a) Join Costs:</strong> Output write term <span class="math">W = (js &times; |R| &times; |S|) / bfr<sub>RS</sub> = ((1/125) &times; 125 &times; 10,000) / 4 = 10,000 / 4 =</span> <strong>2,500 blocks</strong>. <em>(This is the <strong>3<sup>rd</sup>/last term</strong>&mdash;Slide 19-37 erroneously calls it the 2<sup>nd</sup> term!)</em></p>
+          <ul>
+            <li><strong>J1 (3 buffers):</strong> <span class="math">13 + (13 &times; 2,000) + 2,500 = 13 + 26,000 + 2,500 =</span> <strong>28,513 blocks</strong>.</li>
+            <li><strong>J1 (n<sub>B</sub> = 10 buffers):</strong> <span class="math">13 + &lceil;13 / (10 &minus; 2)&rceil; &times; 2,000 + 2,500 = 13 + (2 &times; 2,000) + 2,500 =</span> <strong>6,513 blocks</strong>.</li>
+            <li><strong>J4 (Partition-hash):</strong> <span class="math">3 &times; (13 + 2,000) + 2,500 = 6,039 + 2,500 =</span> <strong>8,539 blocks</strong>.</li>
+          </ul>
+          <p><strong>(b) Semi-Join &amp; Anti-Join:</strong></p>
+          <ul>
+            <li><strong>Semi-join:</strong> <span class="math">js = MIN(1, 40 / 100) = 0.4</span>; <span class="math">jc = 1,000 &times; 0.4 =</span> <strong>400 rows</strong>.</li>
+            <li><strong>Anti-join:</strong> <span class="math">js = 1 &minus; MIN(1, 40 / 100) = 0.6</span>; <span class="math">jc = 1,000 &times; 0.6 =</span> <strong>600 rows</strong>.</li>
+          </ul>`
+    },
+    {
+      q: '10. Join Ordering, Physical Optimization & Q2 Cost Trace: (a) For N = 5 relations, how many left-deep join trees vs. bushy join trees exist? Give two reasons optimizers prefer left-deep trees and why commercial RDBMSs use bottom-up physical optimization. (b) In Q2 Join Order (1), trace the exact block accesses for Steps 1&ndash;4 using Figure 19.6 statistics.',
+      a: `<p><strong>(a) Tree counts &amp; physical optimization:</strong> For <span class="math">N = 5</span>, left-deep trees = <span class="math">5! =</span> <strong>120</strong>; bushy trees = <span class="math">(2&times;5 &minus; 2)! / (5 &minus; 1)! = 8! / 4! = 40,320 / 24 =</span> <strong>1,680</strong> (14 shapes). Optimizers prefer left-deep trees because: (1) they keep the search space manageable, (2) every join's right child is a base relation so indexes on that inner/probing relation can be used, and (3) they are amenable to <strong>pipelining</strong>. Commercial RDBMSs use <strong>bottom-up</strong> physical optimization because it naturally supports pipelining.</p>
+          <p><strong>(b) Q2 Join Order (1) trace:</strong></p>
+          <ol>
+            <li><strong><code>&sigma;<sub>Plocation='Stafford'</sub>(PROJECT)</code>:</strong> <code>PROJ_PLOC</code> (<span class="math">x=2, sl=1/200, s=10</span>) = <span class="math">2 + 10 = 12</span> blocks (beats 100-block table scan). Materialize <code>TEMP1</code> (<span class="math">bfr = 2000/100 = 20</span>) = <strong>1 block</strong>.</li>
+            <li><strong><code>TEMP1 &#x22C8; DEPARTMENT</code>:</strong> <code>TEMP1</code> (1 blk in buffer) + scan <code>DEPARTMENT</code> (5 blks) = <strong>6 blocks</strong>. Key join produces 10 rows; at <span class="math">bfr=5</span>, write <code>TEMP2</code> = <strong>2 blocks</strong>.</li>
+            <li><strong><code>TEMP2 &#x22C8; EMPLOYEE</code>:</strong> Read <code>TEMP2</code> (2 blks) + 10 probes of unique <code>EMP_SSN</code> (<span class="math">x+1 = 3</span> blks each = 30 blks) = <strong>32 blocks</strong>.</li>
+            <li><strong>Final <code>PROJECT</code>:</strong> Pipelined = <strong>0 blocks</strong>. <strong>Total = 53 block accesses</strong> (50 excluding temporary file writes; +1 if adding S6a's pointer block to Step 1).</li>
+          </ol>`
+    }
+  ];
+
+  const quizContainer = document.getElementById('quizContainer');
+  quizContainer.innerHTML = quizData.map((item, idx) => `
+    <div class="quiz-item">
+      <div class="quiz-q">${item.q}</div>
+      <button class="btn btn-secondary quiz-toggle" data-idx="${idx}" type="button">Show Answer</button>
+      <div class="quiz-ans" id="quizAns${idx}">${item.a}</div>
+    </div>`).join('');
+
+  quizContainer.addEventListener('click', (e) => {
+    const btn = e.target.closest('.quiz-toggle');
+    if (!btn) return;
+    const ans = document.getElementById('quizAns' + btn.dataset.idx);
+    const isOpen = ans.classList.toggle('open');
+    btn.textContent = isOpen ? 'Hide Answer' : 'Show Answer';
+  });
+
+  document.getElementById('revealAllBtn').addEventListener('click', () => {
+    document.querySelectorAll('.quiz-ans').forEach(el => el.classList.add('open'));
+    document.querySelectorAll('.quiz-toggle').forEach(b => b.textContent = 'Hide Answer');
+  });
+  document.getElementById('hideAllBtn').addEventListener('click', () => {
+    document.querySelectorAll('.quiz-ans').forEach(el => el.classList.remove('open'));
+    document.querySelectorAll('.quiz-toggle').forEach(b => b.textContent = 'Show Answer');
+  });
+})();
+</script>
+</body>
+</html>
+

@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaction Processing Concepts &amp; Theory — Interactive Study Notes</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-alt: #f1f5f9;
+    --sidebar-bg: #0f172a;
+    --sidebar-text: #cbd5e1;
+    --sidebar-active: #38bdf8;
+    --text: #1e293b;
+    --muted: #475569;
+    --border: #e2e8f0;
+    --primary: #0369a1;
+    --primary-light: #e0f2fe;
+    --accent: #7c3aed;
+    --accent-light: #ede9fe;
+    --success: #15803d;
+    --success-light: #dcfce7;
+    --danger: #b91c1c;
+    --danger-light: #fee2e2;
+    --warn: #b45309;
+    --warn-light: #fef3c7;
+    --code-bg: #1e293b;
+    --code-text: #e2e8f0;
+    --radius: 10px;
+    --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 270px;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    overflow-y: auto;
+    padding: 20px 16px 32px;
+    z-index: 100;
+    transition: transform 0.25s ease;
+  }
+  .sidebar-brand {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #fff;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #334155;
+    line-height: 1.35;
+  }
+  .sidebar-brand span {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 400;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+  .nav-list { list-style: none; padding: 0; margin: 0; }
+  .nav-list li { margin-bottom: 4px; }
+  .nav-list a {
+    display: block;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-list a:hover { background: #1e293b; color: #fff; }
+  .nav-list a.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--sidebar-active);
+    font-weight: 600;
+  }
+  .nav-num {
+    display: inline-block;
+    width: 22px;
+    color: #64748b;
+    font-size: 0.78rem;
+  }
+  .nav-list a.active .nav-num { color: var(--sidebar-active); }
+
+  .mobile-toggle {
+    display: none;
+    position: fixed;
+    top: 12px; left: 12px;
+    z-index: 150;
+    background: var(--sidebar-bg);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  /* Main Content */
+  .main {
+    margin-left: 270px;
+    flex: 1;
+    max-width: 980px;
+    padding: 36px 40px 80px;
+  }
+  header.hero {
+    background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%);
+    color: #fff;
+    padding: 30px 32px;
+    border-radius: 14px;
+    margin-bottom: 32px;
+    box-shadow: var(--shadow);
+  }
+  header.hero h1 { margin: 0 0 8px; font-size: 1.85rem; line-height: 1.25; }
+  header.hero p { margin: 0; color: #e0f2fe; font-size: 0.98rem; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .badge {
+    font-size: 0.76rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+  }
+
+  section.study-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 30px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+    scroll-margin-top: 20px;
+  }
+  h2 {
+    margin: 0 0 14px;
+    font-size: 1.42rem;
+    color: #0f172a;
+    border-bottom: 2px solid var(--primary-light);
+    padding-bottom: 8px;
+  }
+  h3 {
+    margin: 22px 0 10px;
+    font-size: 1.12rem;
+    color: var(--primary);
+  }
+  h4 { margin: 16px 0 8px; font-size: 0.98rem; color: #0f172a; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--surface-alt);
+    padding: 2px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+
+  /* Callouts */
+  .callout {
+    border-left: 4px solid var(--primary);
+    background: var(--primary-light);
+    padding: 13px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 0.94rem;
+  }
+  .callout.warn {
+    border-left-color: var(--warn);
+    background: var(--warn-light);
+  }
+  .callout.danger {
+    border-left-color: var(--danger);
+    background: var(--danger-light);
+  }
+  .callout.success {
+    border-left-color: var(--success);
+    background: var(--success-light);
+  }
+  .callout-title {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 4px;
+    color: #0f172a;
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    background: var(--surface);
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--surface-alt); font-weight: 700; color: #0f172a; }
+  .cell-yes { background: var(--danger-light); color: var(--danger); font-weight: 700; text-align: center; }
+  .cell-no { background: var(--success-light); color: var(--success); font-weight: 700; text-align: center; }
+
+  /* Two-column layouts */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .card {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card h4 { margin-top: 0; }
+
+  /* Code / Transaction boxes */
+  .tx-box {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .tx-box .tx-head {
+    color: #38bdf8;
+    font-weight: 700;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 4px;
+  }
+
+  /* Interactive Widgets */
+  .widget {
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fcfdff;
+    padding: 18px;
+    margin: 18px 0;
+  }
+  .widget-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .widget-title { font-weight: 700; color: #0f172a; font-size: 1rem; }
+  .tab-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tab-btn, .ctrl-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover, .ctrl-btn:hover:not(:disabled) {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .ctrl-btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .ctrl-btn.primary:hover:not(:disabled) { background: #075985; color: #fff; }
+  .ctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .step-counter {
+    font-size: 0.84rem;
+    color: var(--muted);
+    font-weight: 600;
+    margin-left: auto;
+  }
+
+  /* Timeline tables in simulators */
+  .sim-layout {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .sim-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+  }
+  .sim-table th { background: #e2e8f0; text-align: center; padding: 6px 8px; }
+  .sim-table td { padding: 5px 8px; border: 1px solid #cbd5e1; }
+  .sim-row.done { background: #f8fafc; color: #64748b; }
+  .sim-row.current { background: #fef08a; font-weight: 700; color: #0f172a; }
+  .sim-row.error-step { background: #fecaca; font-weight: 700; color: #991b1b; }
+
+  .state-panel {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+  }
+  .state-kv {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 8px 0 10px;
+  }
+  .kv-chip {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.82rem;
+  }
+  .kv-chip.changed { background: #fef9c3; border-color: #eab308; }
+  .kv-chip.bad { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+  .kv-chip.good { background: #dcfce7; border-color: #16a34a; color: #166534; }
+  .sim-note {
+    background: var(--surface-alt);
+    border-left: 3px solid var(--primary);
+    padding: 9px 11px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.86rem;
+    margin-top: 8px;
+  }
+
+  /* Log recovery widget */
+  .log-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mem-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .mem-head {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .mem-head.ram { background: #ede9fe; color: #5b21b6; }
+  .mem-head.disk { background: #e0f2fe; color: #075985; }
+  .mem-head.crashed { background: #fee2e2; color: #991b1b; }
+  .mem-body {
+    padding: 10px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+    min-height: 92px;
+    line-height: 1.5;
+  }
+  .log-line { padding: 2px 5px; border-radius: 4px; margin-bottom: 3px; }
+  .log-line.hl-new { background: #fef08a; font-weight: 700; }
+  .log-line.hl-undo { background: #fee2e2; color: #991b1b; font-weight: 700; }
+  .log-line.hl-redo { background: #dcfce7; color: #166534; font-weight: 700; }
+
+  /* SVG containers */
+  .svg-wrap {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 14px 0;
+    overflow-x: auto;
+    text-align: center;
+  }
+  svg { max-width: 100%; height: auto; display: inline-block; }
+
+  /* Exam Questions */
+  .qa-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    background: #fff;
+  }
+  .qa-q { font-weight: 600; margin-bottom: 10px; color: #0f172a; }
+  .qa-q pre {
+    background: var(--surface-alt);
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 0.84rem;
+    font-weight: 400;
+    overflow-x: auto;
+    margin: 8px 0 0;
+  }
+  .qa-ans {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: var(--success-light);
+    border-left: 4px solid var(--success);
+    border-radius: 0 6px 6px 0;
+    font-size: 0.92rem;
+  }
+  .qa-ans.open { display: block; }
+
+  /* Cheat sheet grid */
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .cheat-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: var(--surface-alt);
+    font-size: 0.87rem;
+  }
+  .cheat-box h4 { margin: 0 0 6px; color: var(--primary); font-size: 0.94rem; }
+  .cheat-box ul { margin: 0; padding-left: 18px; }
+  .cheat-box li { margin-bottom: 4px; }
+
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-toggle { display: block; }
+    .main { margin-left: 0; padding: 60px 18px 60px; }
+    .sim-layout, .log-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation">☰ Sections</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    Transaction Processing
+    <span>Lecture 10 (Slides 1–48) &amp; Ch. 20</span>
+  </div>
+  <ul class="nav-list" id="navList">
+    <li><a href="#sec-1"><span class="nav-num">01</span> Multiuser Systems &amp; Transactions</a></li>
+    <li><a href="#sec-2"><span class="nav-num">02</span> Four Concurrency Problems</a></li>
+    <li><a href="#sec-3"><span class="nav-num">03</span> Failures, States, Log &amp; Commit</a></li>
+    <li><a href="#sec-4"><span class="nav-num">04</span> DBMS Buffer Replacement Policies</a></li>
+    <li><a href="#sec-5"><span class="nav-num">05</span> ACID &amp; Isolation Levels</a></li>
+    <li><a href="#sec-6"><span class="nav-num">06</span> Schedules &amp; Recoverability</a></li>
+    <li><a href="#sec-7"><span class="nav-num">07</span> Serializability &amp; Precedence Graphs</a></li>
+    <li><a href="#sec-8"><span class="nav-num">08</span> View Serializability &amp; Relaxations</a></li>
+    <li><a href="#sec-9"><span class="nav-num">09</span> SQL Transactions &amp; Snapshot Isolation</a></li>
+    <li><a href="#sec-10"><span class="nav-num">10</span> Cheat Sheet &amp; Exam Practice</a></li>
+  </ul>
+</nav>
+
+<main class="main">
+  <header class="hero">
+    <h1>Introduction to Transaction Processing Concepts and Theory</h1>
+    <p>Interactive exam study notes covering every concept, algorithm, diagram, and example in Lecture 10 (Slides 20-1 to 20-48), clarified using Chapter 20[cite: 1, 49].</p>
+    <div class="badge-row">
+      <span class="badge">4 Interactive Simulators</span>
+      <span class="badge">Slide Discrepancies Flagged</span>
+      <span class="badge">Cheat Sheet</span>
+      <span class="badge">10 Exam Questions</span>
+    </div>
+  </header>
+
+  <!-- ==================== SECTION 1 ==================== -->
+  <section class="study-section" id="sec-1">
+    <h2>1. From Single-User Databases to Concurrent Transactions</h2>
+    <p>Modern database applications such as airline reservation systems and banks manage large databases accessed by hundreds or thousands of users at the same time[cite: 2, 3, 49, 50]. These <strong>transaction processing systems</strong> must deliver high availability and fast response times while still guaranteeing that every database operation executes correctly[cite: 2, 49]. To manage this complexity, a DBMS groups related database operations into a <strong>transaction</strong>—an executing program that forms a <strong>logical unit of database processing</strong> and must be completed in its entirety to ensure correctness[cite: 2, 5, 49, 51].</p>
+
+    <div class="callout warn">
+      <span class="callout-title">Flagged Slide Error — Slide 20-2 ("local unit" vs. "logical unit")</span>
+      Slide 20-2 states that a transaction "Describes <em>local</em> unit of database processing," whereas Slide 20-5 and Chapter 20 both define it as a <strong>logical unit of database processing</strong>[cite: 2, 5, 49, 51]. <strong>Logical unit</strong> is correct: a transaction bundles operations that logically belong together (such as transferring reservations between two flights), and "local" is a typographical error on Slide 20-2[cite: 2, 5, 51, 53].
+    </div>
+
+    <h3>Single-User vs. Multiuser DBMS, Multiprogramming, and Parallel Processing</h3>
+    <p>Database systems are classified by how many users can access them concurrently: a <strong>single-user DBMS</strong> allows at most one user at a time (such as on a home/personal computer), whereas a <strong>multiuser DBMS</strong>—the category most DBMSs belong to—allows many users to submit transactions concurrently (such as airline reservations systems and banks)[cite: 3, 50].</p>
+    <p>How can one computer serve multiple users at the same time? Through <strong>multiprogramming</strong>, where the operating system executes multiple processes concurrently on a <strong>single CPU</strong> by interleaving them: the CPU runs some commands from process A, suspends A (for example, while A waits for a disk I/O operation), switches to process B, and later resumes A where it left off[cite: 4, 50, 51]. Interleaving keeps the CPU busy during I/O waits and stops a long process from delaying shorter ones[cite: 51]. If the hardware has <strong>multiple CPUs</strong>, <strong>parallel processing</strong> executes processes genuinely simultaneously on separate processors[cite: 4, 51]. Most database concurrency control theory assumes the interleaved model[cite: 51].</p>
+
+    <div class="callout warn">
+      <span class="callout-title">Flagged Slide Error — Slide 20-4 (Parallel Processing bullet)</span>
+      Under "Parallel processing (Multiple CPUs)," Slide 20-4 writes "Processes are <em>interleaved</em> concurrently"[cite: 4]. However, both the figure right below it on Slide 20-4 and Chapter 20 show that <strong>interleaved</strong> execution occurs on a single CPU (processes A and B from <em>t</em><sub>1</sub> to <em>t</em><sub>2</sub>), whereas multiple CPUs perform true simultaneous <strong>parallel processing</strong> (processes C on CPU<sub>1</sub> and D on CPU<sub>2</sub> from <em>t</em><sub>3</sub> to <em>t</em><sub>4</sub>)[cite: 4, 51]. The textbook and diagram are correct; the slide bullet is garbled wording[cite: 4, 51].
+    </div>
+
+    <div class="svg-wrap">
+      <svg viewBox="0 0 700 205" width="660" height="195" role="img" aria-label="Interleaved processing versus parallel processing">
+        <defs>
+          <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L9,5 L0,9 z" fill="#334155"/>
+          </marker>
+        </defs>
+        <!-- Vertical dashed guides -->
+        <g stroke="#94a3b8" stroke-dasharray="4,4" stroke-width="1.2">
+          <line x1="70" y1="20" x2="70" y2="155"/>
+          <line x1="145" y1="20" x2="145" y2="155"/>
+          <line x1="255" y1="20" x2="255" y2="155"/>
+          <line x1="365" y1="20" x2="365" y2="155"/>
+          <line x1="425" y1="20" x2="425" y2="155"/>
+          <line x1="490" y1="20" x2="490" y2="155"/>
+          <line x1="635" y1="20" x2="635" y2="155"/>
+        </g>
+        <!-- Titles -->
+        <text x="247" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="#0369a1">Interleaved Execution (Single CPU)</text>
+        <text x="562" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="#7c3aed">Parallel Execution (2 CPUs)</text>
+        <!-- Process A segments -->
+        <line x1="70" y1="52" x2="145" y2="52" stroke="#0369a1" stroke-width="4"/>
+        <text x="107" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0369a1">A</text>
+        <line x1="255" y1="52" x2="365" y2="52" stroke="#0369a1" stroke-width="4"/>
+        <text x="310" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#0369a1">A</text>
+        <!-- Process B segments -->
+        <line x1="145" y1="98" x2="255" y2="98" stroke="#0f766e" stroke-width="4"/>
+        <text x="200" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e">B</text>
+        <line x1="365" y1="98" x2="425" y2="98" stroke="#0f766e" stroke-width="4"/>
+        <text x="395" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e">B</text>
+        <!-- Process C & D parallel -->
+        <line x1="490" y1="108" x2="635" y2="108" stroke="#7c3aed" stroke-width="4"/>
+        <text x="562" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#7c3aed">C</text>
+        <text x="645" y="112" font-size="12" font-weight="700" fill="#334155">CPU₁</text>
+        <line x1="490" y1="136" x2="635" y2="136" stroke="#c026d3" stroke-width="4"/>
+        <text x="562" y="128" text-anchor="middle" font-size="13" font-weight="700" fill="#c026d3">D</text>
+        <text x="645" y="140" font-size="12" font-weight="700" fill="#334155">CPU₂</text>
+        <!-- Time Axis -->
+        <line x1="30" y1="155" x2="670" y2="155" stroke="#334155" stroke-width="2" marker-end="url(#arrDark)"/>
+        <text x="665" y="176" text-anchor="end" font-size="12" font-style="italic" fill="#334155">Time</text>
+        <!-- Ticks -->
+        <g font-size="12" fill="#0f172a" text-anchor="middle">
+          <line x1="70" y1="176" x2="70" y2="160" stroke="#334155" stroke-width="1.5" marker-end="url(#arrDark)"/>
+          <text x="70" y="192">t₁</text>
+          <line x1="425" y1="176" x2="425" y2="160" stroke="#334155" stroke-width="1.5" marker-end="url(#arrDark)"/>
+          <text x="425" y="192">t₂</text>
+          <line x1="490" y1="176" x2="490" y2="160" stroke="#334155" stroke-width="1.5" marker-end="url(#arrDark)"/>
+          <text x="490" y="192">t₃</text>
+          <line x1="635" y1="176" x2="635" y2="160" stroke="#334155" stroke-width="1.5" marker-end="url(#arrDark)"/>
+          <text x="635" y="192">t₄</text>
+        </g>
+      </svg>
+    </div>
+
+    <h3>Transaction Boundaries, Database Items, and Granularity</h3>
+    <p>Within an application program, transaction boundaries are marked by explicit <code>Begin transaction</code> and <code>end transaction</code> statements, so all database operations in between form one transaction[cite: 5, 51]. A transaction whose database operations only retrieve data without updating the database is a <strong>read-only transaction</strong>; otherwise it is a <strong>read-write transaction</strong>[cite: 5, 51, 52].</p>
+    <p>To analyze transactions independently of any specific data model, we model the database simply as a collection of uniquely named <strong>data items</strong>[cite: 6, 52]. The size of a data item is called its <strong>granularity</strong>: an item can be a whole <strong>disk block</strong>, a database <strong>record</strong>, or a single <strong>attribute value (field) of a record</strong>[cite: 6, 52]. All transaction processing concepts we study are independent of item granularity[cite: 6, 52].</p>
+
+    <h3>Read/Write Operations, Read/Write Sets, and DBMS Buffers</h3>
+    <p>In this model, transactions interact with the database through two basic operations, where the disk block (disk page) is the unit of transfer between disk and main memory[cite: 7, 52].</p>
+    <div class="grid-2">
+      <div class="card">
+        <h4><code>read_item(X)</code> — Read item <em>X</em> into program variable <em>X</em></h4>
+        <ol>
+          <li>Find the address of the disk block containing item <em>X</em>.</li>
+          <li>Copy that disk block into a buffer in main memory (if it is not already in a main memory buffer).</li>
+          <li>Copy item <em>X</em> from the buffer into the program variable named <em>X</em>.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4><code>write_item(X)</code> — Write program variable <em>X</em> into item <em>X</em></h4>
+        <ol>
+          <li>Find the address of the disk block containing item <em>X</em>.</li>
+          <li>Copy that disk block into a buffer in main memory (if not already in a main memory buffer).</li>
+          <li>Copy item <em>X</em> from program variable <em>X</em> into its correct location in the buffer.</li>
+          <li>Store the updated disk block from the buffer back to disk (immediately or at a later point in time).</li>
+        </ol>
+      </div>
+    </div>
+    <p>Notice step 4 of <code>write_item(X)</code>: that is the step that actually updates the database on disk, and the DBMS recovery manager (with the OS) often delays writing modified buffers to disk in case more changes occur to the same block[cite: 52]. To hold active disk blocks, the DBMS maintains several main memory data buffers in the <strong>database cache</strong>, each holding one database disk block[cite: 9, 52, 53]. When all buffers are occupied and a new block must be loaded, a <strong>buffer replacement policy</strong>—for example, <strong>Least Recently Used (LRU)</strong>—chooses which buffer to replace (writing it back to disk first if it was modified)[cite: 9, 53].</p>
+
+    <p>Every transaction has a <strong>read set</strong> (the set of all items it reads) and a <strong>write set</strong> (the set of all items it writes)[cite: 8, 53]. Throughout the lecture, we use two sample airline-reservation transactions: <em>T</em><sub>1</sub> transfers <em>N</em> seat reservations from flight <em>X</em> to flight <em>Y</em> (read set = {<em>X</em>, <em>Y</em>}, write set = {<em>X</em>, <em>Y</em>}), while <em>T</em><sub>2</sub> reserves <em>M</em> seats on flight <em>X</em> (read set = {<em>X</em>}, write set = {<em>X</em>})[cite: 8, 53, 54].</p>
+    <div class="grid-2">
+      <div class="tx-box">
+        <div class="tx-head">(a) Transaction T₁ (Transfer N seats X → Y)</div>
+        read_item(X);<br>
+        X := X - N;<br>
+        write_item(X);<br>
+        read_item(Y);<br>
+        Y := Y + N;<br>
+        write_item(Y);
+      </div>
+      <div class="tx-box">
+        <div class="tx-head">(b) Transaction T₂ (Reserve M seats on X)</div>
+        read_item(X);<br>
+        X := X + M;<br>
+        write_item(X);
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 2 ==================== -->
+  <section class="study-section" id="sec-2">
+    <h2>2. Why Concurrency Control Is Needed: Four Anomalies</h2>
+    <p>Because multiuser DBMSs interleave transactions that share the same database items, executing <em>T</em><sub>1</sub> and <em>T</em><sub>2</sub> concurrently without coordination can leave the database inconsistent or give users false results[cite: 10, 53]. Uncontrolled concurrency creates four classic problems[cite: 10]:</p>
+    <ul>
+      <li><strong>The Lost Update Problem:</strong> Two transactions access the same item <em>X</em> and interleave their operations so that <em>T</em><sub>2</sub> reads <em>X</em> before <em>T</em><sub>1</sub> writes its updated value back; when <em>T</em><sub>2</sub> writes <em>X</em>, <em>T</em><sub>1</sub>'s update is overwritten and lost[cite: 11, 54].</li>
+      <li><strong>The Temporary Update (or Dirty Read) Problem:</strong> <em>T</em><sub>1</sub> updates <em>X</em> and then fails before completion; before the system rolls <em>X</em> back to its original value, <em>T</em><sub>2</sub> reads the temporary uncommitted value—called <strong>dirty data</strong>—and computes with a value that never permanently existed[cite: 12, 54].</li>
+      <li><strong>The Incorrect Summary Problem:</strong> One transaction (<em>T</em><sub>3</sub>) computes an aggregate summary across several items while another (<em>T</em><sub>1</sub>) updates some of them; <em>T</em><sub>3</sub> reads <em>X</em> <em>after</em> <em>N</em> is subtracted and <em>Y</em> <em>before</em> <em>N</em> is added, producing a total off by <em>N</em>[cite: 13, 54].</li>
+      <li><strong>The Unrepeatable Read Problem:</strong> Transaction <em>T</em><sub>1</sub> reads the same item twice, and another transaction <em>T</em><sub>2</sub> modifies that item between the two reads, so <em>T</em><sub>1</sub> sees two different values for the same item (e.g., checking seat availability on a flight, then reading it again before booking)[cite: 14, 56]. <em>(Note: Slide 20-14 introduces <em>T</em><sub>1</sub> and <em>T</em><sub>2</sub>, then slips to writing "<em>T</em>" in the final bullet—referring to <em>T</em><sub>1</sub>[cite: 14].)</em></li>
+    </ul>
+
+    <div class="widget" id="concurrencyWidget">
+      <div class="widget-header">
+        <span class="widget-title">Interactive Step-Through: Uncontrolled Concurrency Problems (Slides 20-11 to 20-14)</span>
+      </div>
+      <div class="tab-bar" id="concTabs">
+        <button class="tab-btn active" data-case="lost">1. Lost Update</button>
+        <button class="tab-btn" data-case="dirty">2. Temporary Update (Dirty Read)</button>
+        <button class="tab-btn" data-case="summary">3. Incorrect Summary</button>
+        <button class="tab-btn" data-case="unrep">4. Unrepeatable Read</button>
+      </div>
+      <div class="sim-layout">
+        <div id="concTableWrap"></div>
+        <div class="state-panel">
+          <strong id="concTitle">State</strong>
+          <div class="state-kv" id="concStateKV"></div>
+          <div class="sim-note" id="concExplain"></div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="ctrl-btn" id="concPrev">← Back</button>
+        <button class="ctrl-btn primary" id="concNext">Next Step →</button>
+        <button class="ctrl-btn" id="concReset">Reset</button>
+        <span class="step-counter" id="concCounter">Step 0 / 0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 3 ==================== -->
+  <section class="study-section" id="sec-3">
+    <h2>3. Failures, Transaction States, the System Log, and Commit Points</h2>
+    <p>In the Temporary Update problem above, trouble began because <em>T</em><sub>1</sub> failed after writing <em>X</em> and before completing its remaining work[cite: 12, 54]. Even if only one transaction runs at a time, a crash or error midway through execution could leave half of its updates in the database and half missing—violating the rule that a transaction is a single logical unit[cite: 15, 56]. Therefore, whenever a transaction <em>T</em> is submitted, the DBMS must guarantee one of two outcomes[cite: 15, 56]:</p>
+    <ul>
+      <li><strong><em>T</em> Commits:</strong> All operations in <em>T</em> complete successfully, and their effect is recorded permanently in the database.</li>
+      <li><strong><em>T</em> Aborts:</strong> <em>T</em> has no effect on the database or on any other transaction; if <em>T</em> fails partway through, all operations it already executed must be undone via <strong>Rollback</strong>[cite: 15, 56].</li>
+    </ul>
+
+    <h3>Six Types of Transaction Failures</h3>
+    <p>Failures are grouped into six causes, split by how frequently they happen[cite: 16, 56, 57]:</p>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Common Failures (Types 1–4) — Must Recover Quickly</h4>
+        <ol>
+          <li><strong>Computer failure (system crash):</strong> Hardware, software, or network error during execution (e.g., main memory failure).</li>
+          <li><strong>Transaction or system error:</strong> Runtime errors such as integer overflow, division by zero, bad parameters, logical programming error, or user interruption.</li>
+          <li><strong>Local errors or exception conditions detected by the transaction:</strong> E.g., data not found or insufficient bank balance (if programmed inside the transaction, not treated as a failure).</li>
+          <li><strong>Concurrency control enforcement:</strong> Aborted for violating serializability or to resolve deadlock (typically restarted automatically later).</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4>Uncommon Failures (Types 5–6) — Major Recovery Task</h4>
+        <ol start="5">
+          <li><strong>Disk failure:</strong> Disk blocks lose data due to a read/write malfunction or disk head crash during a read or write.</li>
+          <li><strong>Physical problems or catastrophes:</strong> Power or air-conditioning failure, fire, theft, sabotage, accidentally overwriting disks/tapes, or mounting the wrong tape.</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>Transaction Operations and State Transition Diagram</h3>
+    <p>To manage commits and rollbacks, the DBMS recovery manager tracks five transaction operations: <code>BEGIN_TRANSACTION</code> (marks start), <code>READ</code> or <code>WRITE</code> (database accesses), <code>END_TRANSACTION</code> (reads/writes finished; ready for concurrency and recovery checks), <code>COMMIT_TRANSACTION</code> (signals successful permanent end), and <code>ROLLBACK</code> (or <code>ABORT</code>, signals unsuccessful end requiring undo)[cite: 17, 57, 58]. These operations drive a transaction through five states[cite: 18, 58]:</p>
+    <ul>
+      <li><strong>Active:</strong> Entered immediately on <code>Begin transaction</code>; executes <code>Read</code> and <code>Write</code> operations.</li>
+      <li><strong>Partially committed:</strong> Entered on <code>End transaction</code>; concurrency control protocols may verify no violation occurred, and recovery protocols ensure changes can be recorded permanently in the system log.</li>
+      <li><strong>Committed:</strong> Entered on <code>Commit</code> after checks pass; the transaction has reached its commit point and all updates must persist even if a crash occurs.</li>
+      <li><strong>Failed:</strong> Entered on <code>Abort</code> from either <em>Active</em> or <em>Partially committed</em>; the transaction must be rolled back to undo its <code>WRITE</code> operations.</li>
+      <li><strong>Terminated:</strong> Entered from either <em>Committed</em> or <em>Failed</em> when the transaction leaves the system and its system-table metadata is removed (failed/aborted transactions may be restarted later as brand new transactions)[cite: 18, 58].</li>
+    </ul>
+
+    <div class="widget" id="stateWidget">
+      <div class="widget-header">
+        <span class="widget-title">Interactive State Transition Diagram (Slide 20-18)</span>
+        <div class="tab-bar" style="margin:0;" id="statePaths">
+          <button class="tab-btn active" data-path="commit">Path: Normal Commit</button>
+          <button class="tab-btn" data-path="abortActive">Path: Abort While Active</button>
+          <button class="tab-btn" data-path="abortPartial">Path: Abort at Partially Committed</button>
+        </div>
+      </div>
+      <div class="svg-wrap" style="margin:0 0 12px;">
+        <svg id="stateSvg" viewBox="0 0 740 245" width="700" height="232" role="img" aria-label="Transaction state transition diagram">
+          <defs>
+            <marker id="stArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L9,5 L0,9 z" fill="#475569"/>
+            </marker>
+            <marker id="stArrHi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L9,5 L0,9 z" fill="#0369a1"/>
+            </marker>
+          </defs>
+          <!-- Edges -->
+          <g fill="none" stroke="#475569" stroke-width="2">
+            <!-- Begin -> Active -->
+            <line id="e-begin" x1="16" y1="88" x2="112" y2="88" marker-end="url(#stArr)"/>
+            <!-- Read/Write self-loop -->
+            <path id="e-rw" d="M168,62 L168,30 L146,30 L146,59" marker-end="url(#stArr)"/>
+            <!-- Active -> Partially committed -->
+            <line id="e-end" x1="202" y1="88" x2="292" y2="88" marker-end="url(#stArr)"/>
+            <!-- Partially committed -> Committed -->
+            <line id="e-commit" x1="468" y1="88" x2="554" y2="88" marker-end="url(#stArr)"/>
+            <!-- Active -> Failed -->
+            <path id="e-abortA" d="M157,114 L157,196 L333,196" marker-end="url(#stArr)"/>
+            <!-- Partially committed -> Failed -->
+            <line id="e-abortP" x1="380" y1="114" x2="380" y2="167" marker-end="url(#stArr)"/>
+            <!-- Failed -> Terminated -->
+            <line id="e-failTerm" x1="427" y1="196" x2="554" y2="196" marker-end="url(#stArr)"/>
+            <!-- Committed -> Terminated -->
+            <line id="e-commTerm" x1="628" y1="114" x2="628" y2="167" marker-end="url(#stArr)"/>
+          </g>
+          <!-- Edge Labels -->
+          <g font-size="12" fill="#334155" font-weight="600">
+            <text x="62" y="64" text-anchor="middle">Begin</text>
+            <text x="62" y="79" text-anchor="middle">transaction</text>
+            <text x="157" y="19" text-anchor="middle">Read, Write</text>
+            <text x="247" y="64" text-anchor="middle">End</text>
+            <text x="247" y="79" text-anchor="middle">transaction</text>
+            <text x="512" y="78" text-anchor="middle">Commit</text>
+            <text x="184" y="145" text-anchor="start">Abort</text>
+            <text x="390" y="145" text-anchor="start">Abort</text>
+          </g>
+          <!-- State Nodes -->
+          <g id="n-active">
+            <ellipse cx="157" cy="88" rx="45" ry="25" fill="#fff" stroke="#334155" stroke-width="2"/>
+            <text x="157" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Active</text>
+          </g>
+          <g id="n-partial">
+            <ellipse cx="380" cy="88" rx="88" ry="25" fill="#fff" stroke="#334155" stroke-width="2"/>
+            <text x="380" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Partially committed</text>
+          </g>
+          <g id="n-committed">
+            <ellipse cx="628" cy="88" rx="70" ry="25" fill="#fff" stroke="#334155" stroke-width="2"/>
+            <text x="628" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Committed</text>
+          </g>
+          <g id="n-failed">
+            <ellipse cx="380" cy="196" rx="45" ry="25" fill="#fff" stroke="#334155" stroke-width="2"/>
+            <text x="380" y="201" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Failed</text>
+          </g>
+          <g id="n-terminated">
+            <ellipse cx="628" cy="196" rx="70" ry="25" fill="#fff" stroke="#334155" stroke-width="2"/>
+            <text x="628" y="201" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Terminated</text>
+          </g>
+        </svg>
+      </div>
+      <div class="sim-note" id="stateNote"></div>
+      <div class="controls-bar">
+        <button class="ctrl-btn" id="stPrev">← Back</button>
+        <button class="ctrl-btn primary" id="stNext">Next Transition →</button>
+        <button class="ctrl-btn" id="stReset">Reset</button>
+        <span class="step-counter" id="stCounter">Step 1 / 5</span>
+      </div>
+    </div>
+
+    <h3>The System Log, Undo/Redo, Commit Point, and Force-Writing</h3>
+    <p>Knowing a transaction failed does not help unless the DBMS remembers what that transaction changed[cite: 59]. For this reason, the DBMS maintains a <strong>system log</strong>—a sequential, append-only file stored on disk so it survives every failure except disk or catastrophic failure, and backed up periodically to archival storage (tape)[cite: 19, 59]. To avoid a disk write on every single log entry, new entries are first written to a main memory <strong>log buffer</strong> holding the tail of the log, and appended to disk when the buffer fills (or when forced)[cite: 19, 59, 60]. Each entry (<strong>log record</strong>) uses a unique system-generated transaction-id <em>T</em>[cite: 20, 59]:</p>
+    <ul>
+      <li><code>[start_transaction, T]</code> — <em>T</em> has started execution.</li>
+      <li><code>[write_item, T, X, old_value, new_value]</code> — <em>T</em> changed database item <em>X</em> from <code>old_value</code> to <code>new_value</code>.</li>
+      <li><code>[read_item, T, X]</code> — <em>T</em> read item <em>X</em> (usually omitted by practical protocols that avoid cascading rollbacks, unless needed for auditing).</li>
+      <li><code>[commit, T]</code> — <em>T</em> completed successfully and affirms its effects can be permanently committed.</li>
+      <li><code>[abort, T]</code> — <em>T</em> has been aborted[cite: 20, 59].</li>
+    </ul>
+
+    <p>Because every <code>WRITE</code> logs both <code>old_value</code> and <code>new_value</code>, the log supports both recovery directions[cite: 20, 59, 60]:</p>
+    <ul>
+      <li><strong>UNDO:</strong> Trace <em>backward</em> through the log and reset every item written by an uncommitted/aborted transaction <em>T</em> back to its <code>old_value</code>[cite: 20, 59].</li>
+      <li><strong>REDO:</strong> Reapply <code>new_value</code> for a committed transaction if a crash happened after its updates were logged but before the DBMS was certain all modified data buffers reached disk[cite: 20, 59, 60].</li>
+    </ul>
+
+    <p>This leads directly to the <strong>commit point</strong> of a transaction: <em>T</em> reaches its commit point once (1) all its database-access operations have completed successfully, and (2) the effect of all those operations is recorded in the log[cite: 21, 60]. At that moment, <em>T</em> writes <code>[commit, T]</code> to the log[cite: 21, 60]. <strong>Why is force-writing mandatory?</strong> Follow the chain of reasoning step by step[cite: 21, 60]:</p>
+    <ol>
+      <li>Log entries normally sit in the main-memory <strong>log buffer</strong> until it fills.</li>
+      <li>When a system crash occurs, main memory is lost, so <em>only</em> log entries already written to disk survive for recovery.</li>
+      <li>If a transaction committed while its log records were still only in main memory, a crash would erase those records—making REDO impossible and breaking permanence.</li>
+      <li>Therefore, before <em>T</em> reaches its commit point, the DBMS must flush any unwritten portion of the log buffer to disk—a process called <strong>force-writing the log buffer to disk</strong>[cite: 21, 60].</li>
+      <li>On crash recovery, any transaction with <code>[start_transaction, T]</code> on disk but <em>no</em> <code>[commit, T]</code> may need to be rolled back (UNDO), while any transaction with <code>[commit, T]</code> on disk has all its writes on disk and can be redone (REDO)[cite: 21, 60].</li>
+    </ol>
+
+    <div class="widget" id="logWidget">
+      <div class="widget-header">
+        <span class="widget-title">Interactive Animation: Force-Writing, Crash, and Log Recovery (Slides 20-19 to 20-21)</span>
+      </div>
+      <div class="log-grid">
+        <div class="mem-box">
+          <div class="mem-head ram" id="logRamHead">Log Buffer (Main Memory — Volatile)</div>
+          <div class="mem-body" id="logRamBody"></div>
+        </div>
+        <div class="mem-box">
+          <div class="mem-head disk">System Log File (Disk — Persistent)</div>
+          <div class="mem-body" id="logDiskBody"></div>
+        </div>
+        <div class="mem-box">
+          <div class="mem-head ram" id="dbRamHead">DB Data Buffers (Main Memory — Volatile)</div>
+          <div class="mem-body" id="dbRamBody"></div>
+        </div>
+        <div class="mem-box">
+          <div class="mem-head disk">Database on Disk (Persistent)</div>
+          <div class="mem-body" id="dbDiskBody"></div>
+        </div>
+      </div>
+      <div class="sim-note" id="logExplain"></div>
+      <div class="controls-bar">
+        <button class="ctrl-btn" id="logPrev">← Back</button>
+        <button class="ctrl-btn primary" id="logNext">Next Step →</button>
+        <button class="ctrl-btn" id="logReset">Reset</button>
+        <span class="step-counter" id="logCounter">Step 1 / 8</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 4 ==================== -->
+  <section class="study-section" id="sec-4">
+    <h2>4. DBMS-Specific Buffer Replacement Policies</h2>
+    <p>Both database pages (data, indexes) and the log buffer live inside the <strong>DBMS cache</strong> in main memory[cite: 22, 60]. When all cache buffers are full and a new disk page must be loaded, a <strong>page replacement policy</strong> chooses which buffer to evict[cite: 22, 60]. Basic LRU (from Section 1) treats every disk page identically, ignoring that databases have distinct page types and predictable query access patterns—so three DBMS-specific policies were developed[cite: 22, 23, 24, 25, 60, 61].</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Policy</th>
+            <th>Core Mechanism</th>
+            <th>Strength / Use Case</th>
+            <th>Limitation &amp; Variations</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Domain Separation (DS) Method</strong></td>
+            <td>Divides the cache into separate <strong>domains</strong> (sets of buffers)—one per disk page type (index pages, data file pages, log file pages)—with a predetermined number of buffers per domain; uses basic LRU inside each domain.</td>
+            <td>Achieves better average performance than plain global LRU by isolating page types from evicting one another.</td>
+            <td><strong>Static:</strong> cannot adapt to dynamically changing workloads because domain sizes are fixed.<br><strong>Variations:</strong> (1) <strong>GRU (Group LRU)</strong> assigns each domain a priority level and replaces from the lowest-priority domain first; (2) dynamically resizing the number of buffers per domain based on current workload.</td>
+          </tr>
+          <tr>
+            <td><strong>Hot Set Method</strong></td>
+            <td>Determines for each database processing algorithm the set of disk pages accessed repeatedly (the <strong>hot set</strong>) and refuses to replace them until processing completes.</td>
+            <td>Excels in queries that repeatedly scan a set of pages—e.g., a <strong>nested-loop join</strong>, where keeping the entire inner-loop file pinned in memory lets every outer-loop page scan all inner-loop records without re-reading from disk.</td>
+            <td>Tied specifically to keeping repeatedly scanned pages pinned for the duration of an algorithm's execution.</td>
+          </tr>
+          <tr>
+            <td><strong>DBMIN Method</strong></td>
+            <td>Predetermines page reference patterns for each database operation algorithm and uses the <strong>Query Locality Set Model (QLSM)</strong> to estimate buffers needed per file (based on access method, file characteristics, and algorithm). Allocates buffers per <strong>file instance</strong> in the query based on its <strong>locality set</strong>.</td>
+            <td>Generalizes OS <em>working set</em> to databases: maintains <strong>multiple locality sets</strong>—one per file instance (if a query references the same file twice, each instance gets its own locality set).</td>
+            <td>Requires QLSM to pre-model access methods, file characteristics, and algorithm reference patterns.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>[cite: 23, 24, 25, 60, 61]</p>
+  </section>
+
+  <!-- ==================== SECTION 5 ==================== -->
+  <section class="study-section" id="sec-5">
+    <h2>5. Desirable Properties of Transactions: ACID and Isolation Levels</h2>
+    <p>Having examined the machinery that runs transactions (buffers, states, and the log), we now step back to state the exact correctness properties every transaction must satisfy—the four <strong>ACID properties</strong>—and which DBMS component enforces each one[cite: 26, 61, 62].</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>Exact Meaning</th>
+            <th>Responsible Component</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Atomicity (A)</strong></td>
+            <td>A transaction is an atomic unit of processing: it must be performed in its entirety or not performed at all (undone on failure; committed writes eventually reach disk).</td>
+            <td><strong>Recovery Subsystem</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Consistency Preservation (C)</strong></td>
+            <td>Executing a transaction completely from start to finish without interference takes the database from one consistent state (satisfying schema and other constraints) to another consistent state.</td>
+            <td><strong>Programmer</strong> (and the DBMS integrity-constraint module)</td>
+          </tr>
+          <tr>
+            <td><strong>Isolation (I)</strong></td>
+            <td>A transaction should appear to execute in isolation—not interfered with by other concurrently executing transactions.</td>
+            <td><strong>Concurrency Control Subsystem</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Durability / Permanency (D)</strong></td>
+            <td>Changes applied by a committed transaction must persist in the database and must never be lost because of any failure.</td>
+            <td><strong>Recovery Subsystem</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>[cite: 26, 61, 62]</p>
+
+    <h3>Levels of Isolation</h3>
+    <p>Full isolation can be expensive, so systems define graded <strong>levels of isolation</strong> based on which anomalies they prohibit[cite: 27, 62]:</p>
+    <ul>
+      <li><strong>Level 0:</strong> Transaction <em>T</em> does not overwrite the dirty reads of higher-level transactions.</li>
+      <li><strong>Level 1:</strong> <em>T</em> has <strong>no lost updates</strong>.</li>
+      <li><strong>Level 2:</strong> <em>T</em> has <strong>no lost updates</strong> and <strong>no dirty reads</strong>.</li>
+      <li><strong>Level 3 (True Isolation):</strong> <em>T</em> has <strong>repeatable reads</strong>, in addition to all Level 2 properties.</li>
+      <li><strong>Snapshot Isolation:</strong> An alternative isolation approach used in practical DBMSs (covered in Section 9)[cite: 27, 62].</li>
+    </ul>
+    <div class="callout">
+      <span class="callout-title">Source Scope Note on Levels 0–3</span>
+      Neither the slides nor Chapter 20 explains how Levels 0–3 are formally enforced internally or gives a concrete example of "higher-level transactions" in Level 0—they only state the four definitions above and link them conceptually to SQL isolation levels in Section 9[cite: 27, 62].
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 6 ==================== -->
+  <section class="study-section" id="sec-6">
+    <h2>6. Characterizing Schedules Based on Recoverability</h2>
+    <p>To check whether an interleaved execution upholds Durability and Isolation, we need a formal model of interleaved execution[cite: 63]. A <strong>schedule (or history)</strong> <em>S</em> of <em>n</em> transactions <em>T</em><sub>1</sub>, <em>T</em><sub>2</sub>, …, <em>T</em><sub><em>n</em></sub> is an ordering of the execution of operations from all participating transactions satisfying two rules[cite: 28, 63]:</p>
+    <ol>
+      <li>Operations from different transactions may be interleaved, but for each transaction <em>T</em><sub><em>i</em></sub> in <em>S</em>, the operations of <em>T</em><sub><em>i</em></sub> must appear in the <strong>same relative order</strong> as in <em>T</em><sub><em>i</em></sub>.</li>
+      <li>The schedule forms a <strong>total ordering</strong> of operations: for any two operations in <em>S</em>, one must occur before the other[cite: 28, 63].</li>
+    </ol>
+
+    <div class="callout warn">
+      <span class="callout-title">Flagged Slide Error — Slide 20-28 (Subscript typo <em>T<sub>j</sub></em>)</span>
+      Slide 20-28 reads: "For each transaction <em>T<sub>i</sub></em> that participates in the schedule <em>S</em>, the operations of <em>T<sub>j</sub></em> in <em>S</em> must appear in the same order in which they occur in <em>T<sub>i</sub></em>"[cite: 28]. Chapter 20 (p. 759) correctly writes <strong><em>T<sub>i</sub></em></strong> in both places: the rule preserves each transaction's own internal order, so <em>T<sub>j</sub></em> is a typo on Slide 20-28[cite: 28, 63].
+    </div>
+
+    <h3>Conflicting Operations in a Schedule</h3>
+    <p>Not every interleaving matters—only pairs of operations whose order changes the outcome[cite: 29, 64]. Two operations in a schedule are <strong>conflicting</strong> if and only if <em>all three</em> conditions hold[cite: 29, 63]:</p>
+    <ol>
+      <li>They belong to <strong>different transactions</strong>.</li>
+      <li>They access the <strong>same data item <em>X</em></strong>.</li>
+      <li><strong>At least one</strong> of them is a <code>write_item(X)</code>[cite: 29, 63].</li>
+    </ol>
+    <p>This creates two conflict types we must address: a <strong>read-write conflict</strong> (reordering a read and a write changes the value read) and a <strong>write-write conflict</strong> (reordering two writes changes the value seen by subsequent reads or the final value of <em>X</em>)[cite: 29, 64]. Two reads on <em>X</em> do <em>not</em> conflict because swapping them changes nothing[cite: 63, 64].</p>
+
+    <h3>From Recoverable to Cascadeless to Strict Schedules</h3>
+    <p>Now suppose a transaction fails mid-schedule. Three progressively stricter schedule classes solve three progressively subtler recovery problems[cite: 30, 31, 65, 66]:</p>
+    <ol>
+      <li><strong>Recoverable Schedules (solving Durability violations):</strong> Suppose <em>T</em><sub>2</sub> reads an item <em>X</em> written by <em>T</em><sub>1</sub>, and <em>T</em><sub>2</sub> commits <em>before</em> <em>T</em><sub>1</sub>; if <em>T</em><sub>1</sub> then aborts, <em>T</em><sub>2</sub> read an invalid value and would have to be rolled back <em>after committing</em>—violating Durability[cite: 30, 65]. Such a schedule is <strong>nonrecoverable</strong> and must never be permitted by the DBMS[cite: 30, 65]. A schedule is <strong>recoverable</strong> if once any transaction <em>T</em> is committed, it is never necessary to roll back <em>T</em>—which holds when no transaction <em>T</em> commits until every transaction <em>T'</em> from which <em>T</em> read an item has committed[cite: 30, 65].</li>
+      <li><strong>Cascadeless Schedules (solving Cascading Rollback):</strong> Even in a recoverable schedule, if <em>T</em><sub>2</sub> reads uncommitted <em>X</em> from <em>T</em><sub>1</sub> (delaying its commit until after <em>T</em><sub>1</sub>) and <em>T</em><sub>1</sub> fails, then uncommitted <em>T</em><sub>2</sub> must also be rolled back—a time-consuming chain reaction called <strong>cascading rollback</strong> (or cascading abort)[cite: 30, 66]. A <strong>cascadeless schedule</strong> avoids cascading rollback completely by ensuring every transaction reads <em>only</em> items written by already-committed transactions[cite: 30, 66].</li>
+      <li><strong>Strict Schedules (solving Simple Undo / BFIM Clobbering):</strong> Even in a cascadeless schedule, suppose <em>T</em><sub>1</sub> writes <em>X</em> (changing it from its old value/before image), then <em>T</em><sub>2</sub> overwrites <em>X</em> without reading it before <em>T</em><sub>1</sub> commits or aborts; if <em>T</em><sub>1</sub> aborts and recovery simply restores <em>T</em><sub>1</sub>'s <strong>before image (<code>old_value</code> or BFIM)</strong> of <em>X</em>, it mistakenly wipes out <em>T</em><sub>2</sub>'s write[cite: 31, 66]. A <strong>strict schedule</strong> forbids transactions from either <strong>reading or writing</strong> an item <em>X</em> until the last transaction that wrote <em>X</em> has committed or aborted[cite: 31, 66]. As a result, undoing any <code>write_item(X)</code> of an aborted transaction is guaranteed to be as simple as restoring its BFIM[cite: 31, 66].</li>
+    </ol>
+    <p>Because each condition tightens the previous one, <strong>every strict schedule is cascadeless, and every cascadeless schedule is recoverable</strong>[cite: 31, 66].</p>
+
+    <div class="svg-wrap">
+      <svg viewBox="0 0 660 220" width="620" height="206" role="img" aria-label="Hierarchy of schedule recoverability">
+        <!-- Universe: All Schedules -->
+        <rect x="10" y="10" width="640" height="200" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="26" y="32" font-size="13" font-weight="700" fill="#334155">All Possible Schedules</text>
+        <!-- Disjoint split: Nonrecoverable -->
+        <rect x="26" y="46" width="185" height="148" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/>
+        <text x="118" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#991b1b">Nonrecoverable</text>
+        <text x="118" y="110" text-anchor="middle" font-size="11.5" fill="#7f1d1d">Committed T may need</text>
+        <text x="118" y="126" text-anchor="middle" font-size="11.5" fill="#7f1d1d">rollback (violates D).</text>
+        <text x="118" y="148" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">Not permitted by DBMS</text>
+        <!-- Recoverable -->
+        <rect x="230" y="46" width="404" height="148" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.8"/>
+        <text x="246" y="68" font-size="13" font-weight="700" fill="#0369a1">Recoverable (commit only after writers you read from commit)</text>
+        <!-- Cascadeless -->
+        <rect x="252" y="80" width="364" height="102" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="268" y="102" font-size="12.5" font-weight="700" fill="#5b21b6">Cascadeless (read only committed items — no cascading rollback)</text>
+        <!-- Strict -->
+        <rect x="276" y="114" width="320" height="56" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+        <text x="436" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">Strict (neither read nor write X until last writer</text>
+        <text x="436" y="156" text-anchor="middle" font-size="12" fill="#166534">commits/aborts → simple BFIM undo)</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 7 ==================== -->
+  <section class="study-section" id="sec-7">
+    <h2>7. Characterizing Schedules Based on Serializability</h2>
+    <p>Recoverability guarantees we never undo a committed transaction, yet a recoverable schedule can still produce wrong data (for instance, a Lost Update schedule can commit cleanly!)[cite: 65]. What makes an interleaved execution <em>correct</em>? We start from a baseline we know is always correct: a <strong>serial schedule</strong>, where all operations of each transaction execute consecutively with no interleaving (e.g., all of <em>T</em><sub>1</sub> then all of <em>T</em><sub>2</sub>, or all of <em>T</em><sub>2</sub> then all of <em>T</em><sub>1</sub>)[cite: 32, 67]. Because every individual transaction preserves consistency on its own, every serial schedule is considered correct[cite: 32, 67].</p>
+    <p>However, serial schedules are <strong>unacceptable in practice</strong> because prohibiting interleaving severely limits concurrency: the CPU sits idle during disk I/O, and one long transaction forces all others to wait[cite: 34, 67, 68]. The solution is to allow nonserial (interleaved) schedules that are <em>equivalent</em> to some serial schedule[cite: 34, 68]. Formally, a schedule <em>S</em> of <em>n</em> transactions is a <strong>serializable schedule</strong> if it is equivalent to some serial schedule of the same <em>n</em> transactions[cite: 34, 69].</p>
+
+    <h3>Worked Example: Schedules A, B, C, and D (Slides 20-33 &amp; 20-37)</h3>
+    <p>Consider our airline transactions <em>T</em><sub>1</sub> and <em>T</em><sub>2</sub> with initial values <em>X</em> = 90, <em>Y</em> = 90, <em>N</em> = 3, and <em>M</em> = 2, so the correct result is <strong><em>X</em> = 89, <em>Y</em> = 93</strong>[cite: 33, 68]:</p>
+    <ul>
+      <li><strong>Schedule A (Serial: <em>T</em><sub>1</sub> then <em>T</em><sub>2</sub>):</strong> <em>T</em><sub>1</sub> updates <em>X</em> to 87 and <em>Y</em> to 93; <em>T</em><sub>2</sub> updates <em>X</em> to 89. Result: <em>X</em> = 89, <em>Y</em> = 93 (correct).</li>
+      <li><strong>Schedule B (Serial: <em>T</em><sub>2</sub> then <em>T</em><sub>1</sub>):</strong> <em>T</em><sub>2</sub> updates <em>X</em> to 92; <em>T</em><sub>1</sub> updates <em>X</em> to 89 and <em>Y</em> to 93. Result: <em>X</em> = 89, <em>Y</em> = 93 (correct).</li>
+      <li><strong>Schedule C (Nonserial, interleaved):</strong> <em>T</em><sub>1</sub> reads 90 (computes 87); <em>T</em><sub>2</sub> reads 90 (computes 92); <em>T</em><sub>1</sub> writes 87 and reads <em>Y</em>; <em>T</em><sub>2</sub> writes 92 (overwriting <em>T</em><sub>1</sub>'s write!); <em>T</em><sub>1</sub> writes <em>Y</em> = 93. Result: <strong><em>X</em> = 92 (WRONG — lost update), <em>Y</em> = 93</strong>. Not serializable.</li>
+      <li><strong>Schedule D (Nonserial, interleaved):</strong> <em>T</em><sub>1</sub> reads 90, writes <em>X</em> = 87; then <em>T</em><sub>2</sub> reads 87, writes <em>X</em> = 89; then <em>T</em><sub>1</sub> reads <em>Y</em> = 90, writes <em>Y</em> = 93. Result: <strong><em>X</em> = 89, <em>Y</em> = 93 (correct)</strong>. Serializable (equivalent to Schedule A)[cite: 33, 68, 69].</li>
+    </ul>
+
+    <h3>Why Result Equivalence Fails → Conflict Equivalence</h3>
+    <p>How should we define when two schedules are "equivalent"? The simplest idea—<strong>result equivalence</strong> (two schedules produce the same final database state)—fails because matching final values can be <em>accidental</em>[cite: 35, 69]. Consider Slide 20-35's schedules <em>S</em><sub>1</sub> (<code>X := X + 10</code>) and <em>S</em><sub>2</sub> (<code>X := X * 1.1</code>): they match when initial <em>X</em> = 100 (both yield 110), but disagree for every other value of <em>X</em>[cite: 35, 69, 70]. Try changing initial <em>X</em> below:</p>
+
+    <div class="widget" style="padding:14px 16px;">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+        <label for="resEqInput" style="font-weight:700; font-size:0.9rem;">Test initial value of X (Slide 20-35):</label>
+        <input type="number" id="resEqInput" value="100" step="10" style="width:90px; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">
+        <span id="resEqOut" style="font-size:0.9rem;"></span>
+      </div>
+    </div>
+
+    <p>Therefore, schedule equivalence cannot rely on result equivalence alone; it must inspect <em>only</em> the <code>read_item</code> and <code>write_item</code> operations without assuming anything about internal computations[cite: 35, 69]. Two standard definitions exist: <strong>conflict equivalence</strong> (studied next) and <strong>view equivalence</strong> (Section 8)[cite: 36, 69].</p>
+    <p>Two schedules are <strong>conflict equivalent</strong> if the <strong>relative order of every pair of conflicting operations</strong> is identical in both schedules[cite: 36, 69]. A schedule <em>S</em> is <strong>(conflict) serializable</strong> if it is conflict equivalent to some serial schedule <em>S'</em>—meaning we can reorder nonconflicting operations in <em>S</em> to turn it into <em>S'</em>[cite: 36, 70]. Applying this to Slide 20-37[cite: 37, 70]:</p>
+    <ul>
+      <li>In <strong>Schedule D</strong>, <em>T</em><sub>1</sub>'s <code>read_item(Y)</code> and <code>write_item(Y)</code> do not conflict with <em>T</em><sub>2</sub>'s <code>read_item(X)</code> and <code>write_item(X)</code> (different items), so moving <em>T</em><sub>1</sub>'s <em>Y</em>-operations above <em>T</em><sub>2</sub>'s <em>X</em>-operations transforms D into Serial Schedule A (<em>T</em><sub>1</sub> → <em>T</em><sub>2</sub>).</li>
+      <li>In <strong>Schedule C</strong>, <code>read_item(X)</code> of <em>T</em><sub>2</sub> precedes <code>write_item(X)</code> of <em>T</em><sub>1</sub> (blocking reordering into <em>T</em><sub>1</sub> → <em>T</em><sub>2</sub>), while <code>write_item(X)</code> of <em>T</em><sub>1</sub> precedes <code>write_item(X)</code> of <em>T</em><sub>2</sub> (blocking reordering into <em>T</em><sub>2</sub> → <em>T</em><sub>1</sub>). Hence C is not conflict serializable[cite: 37, 70].</li>
+    </ul>
+
+    <h3>Algorithm: Testing Conflict Serializability (Precedence Graph)</h3>
+    <p>To test any schedule <em>S</em> systematically (using only its <code>read_item</code> and <code>write_item</code> operations), construct a directed <strong>precedence graph</strong> (or serialization graph) <em>G</em> = (<em>N</em>, <em>E</em>)[cite: 38, 71]:</p>
+    <ol>
+      <li>For each transaction <em>T<sub>i</sub></em> participating in schedule <em>S</em>, create a node labeled <em>T<sub>i</sub></em> in the precedence graph.</li>
+      <li>For each case in <em>S</em> where <em>T<sub>j</sub></em> executes <code>read_item(X)</code> after <em>T<sub>i</sub></em> executes <code>write_item(X)</code> (<em>i</em> ≠ <em>j</em>), create a directed edge (<em>T<sub>i</sub></em> → <em>T<sub>j</sub></em>).</li>
+      <li>For each case in <em>S</em> where <em>T<sub>j</sub></em> executes <code>write_item(X)</code> after <em>T<sub>i</sub></em> executes <code>read_item(X)</code> (<em>i</em> ≠ <em>j</em>), create a directed edge (<em>T<sub>i</sub></em> → <em>T<sub>j</sub></em>).</li>
+      <li>For each case in <em>S</em> where <em>T<sub>j</sub></em> executes <code>write_item(X)</code> after <em>T<sub>i</sub></em> executes <code>write_item(X)</code> (<em>i</em> ≠ <em>j</em>), create a directed edge (<em>T<sub>i</sub></em> → <em>T<sub>j</sub></em>).</li>
+      <li><strong>Verdict:</strong> Schedule <em>S</em> is conflict serializable <strong>if and only if</strong> the precedence graph has <strong>no cycles</strong>[cite: 38, 71].</li>
+    </ol>
+    <p>An edge (<em>T<sub>i</sub></em> → <em>T<sub>j</sub></em>) forces <em>T<sub>i</sub></em> to appear before <em>T<sub>j</sub></em> in any equivalent serial schedule; edges may optionally be labeled with the conflicting item(s)[cite: 71, 72]. If no cycle exists, we obtain an equivalent serial order by starting with a node that has no incoming edges and ordering all nodes without violating any edge direction[cite: 72, 74].</p>
+
+    <div class="widget" id="pgWidget">
+      <div class="widget-header">
+        <span class="widget-title">Interactive Precedence Graph Builder: All Slide Examples (Slides 20-39 to 20-41)</span>
+      </div>
+      <div class="tab-bar" id="pgTabs">
+        <button class="tab-btn active" data-sched="A">Ex 1a: Sched A</button>
+        <button class="tab-btn" data-sched="B">Ex 1b: Sched B</button>
+        <button class="tab-btn" data-sched="C">Ex 1c: Sched C</button>
+        <button class="tab-btn" data-sched="D">Ex 1d: Sched D</button>
+        <button class="tab-btn" data-sched="E">Ex 2: Sched E (3 Tx)</button>
+        <button class="tab-btn" data-sched="F">Ex 2: Sched F (3 Tx)</button>
+      </div>
+      <div class="sim-layout">
+        <div id="pgTableWrap"></div>
+        <div>
+          <div class="svg-wrap" style="margin:0 0 10px;">
+            <svg id="pgSvg" viewBox="0 0 360 235" width="350" height="228" role="img" aria-label="Precedence graph"></svg>
+          </div>
+          <div class="sim-note" id="pgNote"></div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="ctrl-btn" id="pgPrev">← Back</button>
+        <button class="ctrl-btn primary" id="pgNext">Next Operation →</button>
+        <button class="ctrl-btn" id="pgAll">Jump to Final Graph</button>
+        <button class="ctrl-btn" id="pgReset">Reset</button>
+        <span class="step-counter" id="pgCounter">Op 0 / 0</span>
+      </div>
+    </div>
+
+    <h3>How Serializability Is Used in Practice</h3>
+    <p>Remember that <strong>being serializable is different from being serial</strong>: a serializable schedule delivers the speed of concurrent execution without sacrificing correctness[cite: 42, 74]. Yet DBMSs rarely build precedence graphs on live workloads to test serializability, because the OS scheduler determines operation interleaving dynamically based on <strong>system load</strong>, <strong>time of transaction submission</strong>, and <strong>process priority</strong>—and letting transactions run freely only to cancel an entire schedule after discovering a cycle is impractical[cite: 42, 74, 75]. Instead, DBMSs enforce <strong>protocols</strong>—sets of rules followed by every transaction (or enforced by the concurrency control subsystem) that guarantee serializability automatically[cite: 42, 75].</p>
+  </section>
+
+  <!-- ==================== SECTION 8 ==================== -->
+  <section class="study-section" id="sec-8">
+    <h2>8. View Serializability and Less-Stringent Conditions</h2>
+    <p>Conflict serializability is clean and easy to test, yet it rejects some interleaved schedules that still behave identically to a serial schedule—particularly when a transaction writes an item without reading its previous value[cite: 44, 76]. To capture those cases, we define a less restrictive notion called <strong>view equivalence</strong>[cite: 43, 75, 76].</p>
+
+    <h3>View Equivalence and View Serializability</h3>
+    <p>Two schedules <em>S</em> and <em>S'</em> are <strong>view equivalent</strong> if all three conditions hold[cite: 43, 76]:</p>
+    <ol>
+      <li>The same set of transactions and the same operations participate in <em>S</em> and <em>S'</em>.</li>
+      <li>For every <code>read_item(X)</code> of <em>T<sub>i</sub></em>, if it reads the value written by <code>write_item(X)</code> of <em>T<sub>j</sub></em> (or the original initial value of <em>X</em>) in <em>S</em>, it must read from that exact same write (or initial value) in <em>S'</em>—so read operations <strong>see the same view</strong> in both schedules.</li>
+      <li>If <code>write_item(Y)</code> of <em>T<sub>k</sub></em> is the final write on item <em>Y</em> in <em>S</em>, it must also be the final write on item <em>Y</em> in <em>S'</em> (ensuring both schedules leave the same final database state)[cite: 43, 76].</li>
+    </ol>
+    <p>As long as each read sees the result of the same write in both schedules, every transaction's write operations produce the same values[cite: 43, 76]. A schedule <em>S</em> is <strong>view serializable</strong> if it is view equivalent to some serial schedule[cite: 43, 76].</p>
+
+    <h3>Blind Writes, Constrained vs. Unconstrained Writes, and Debit-Credit Transactions</h3>
+    <p>How does view serializability compare with conflict serializability? It depends on whether <strong>blind writes</strong> occur[cite: 44, 76]:</p>
+    <ul>
+      <li>A <strong>blind write</strong> is a <code>write_item(X)</code> in transaction <em>T</em> whose written value does not depend on the old value of <em>X</em>, so it is <em>not</em> preceded by a <code>read_item(X)</code> in <em>T</em>[cite: 44, 76].</li>
+      <li>Under the <strong>constrained write assumption (no blind writes)</strong>—where every write to <em>X</em> in <em>T<sub>i</sub></em> is preceded by a read of <em>X</em> in <em>T<sub>i</sub></em> and computes a function of that read value—conflict serializability and view serializability are essentially the same[cite: 44, 76].</li>
+      <li>Under the <strong>unconstrained write assumption</strong> (where blind writes are allowed so a written value can be independent of its old value), <strong>view serializability is less restrictive than conflict serializability</strong>: every conflict-serializable schedule is view serializable, but some schedules with blind writes are view serializable without being conflict serializable[cite: 44, 76].</li>
+      <li><strong>Debit-credit transactions</strong> allow even <strong>less-stringent conditions</strong> than either conflict serializability or view serializability: because deposit (addition) and withdrawal (subtraction) operations on an account balance are <em>commutative</em>, nonserializable schedules can still be correct as long as each <code>(read, update, write)</code> sequence on an item is not interrupted by conflicting operations[cite: 44, 77].</li>
+    </ul>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Correctness Criterion</th>
+            <th>Core Rule</th>
+            <th>Strictness / Practical Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Result Equivalence</strong></td>
+            <td>Same final DB state.</td>
+            <td>Too weak / accidental (depends on specific initial values, e.g., <em>X</em> = 100); cannot define equivalence alone.</td>
+          </tr>
+          <tr>
+            <td><strong>Conflict Serializability</strong></td>
+            <td>Conflict equivalent to a serial schedule (acyclic precedence graph).</td>
+            <td>Most widely used basis for concurrency protocols; identical to view serializability under constrained writes.</td>
+          </tr>
+          <tr>
+            <td><strong>View Serializability</strong></td>
+            <td>Same reads-from ("same view") and same final writes as a serial schedule.</td>
+            <td>Less restrictive than conflict serializability when blind writes (unconstrained writes) are allowed.</td>
+          </tr>
+          <tr>
+            <td><strong>Debit-Credit Semantics</strong></td>
+            <td>Exploits commutativity of addition/subtraction on balances.</td>
+            <td>Less stringent than both conflict and view serializability; requires application-level operation semantics.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>[cite: 35, 36, 43, 44, 69, 76, 77]</p>
+  </section>
+
+  <!-- ==================== SECTION 9 ==================== -->
+  <section class="study-section" id="sec-9">
+    <h2>9. Transaction Support in SQL and Snapshot Isolation</h2>
+    <p>Everything so far has been abstract transaction theory; now we see how SQL exposes transactions and isolation levels directly to database programmers[cite: 45, 77].</p>
+    <ul>
+      <li><strong>Implicit Start, Explicit End:</strong> SQL has <strong>no explicit <code>Begin_Transaction</code> statement</strong> (a transaction starts implicitly when particular SQL statements run), but every transaction must have an explicit end statement: either <strong><code>COMMIT</code></strong> or <strong><code>ROLLBACK</code></strong>[cite: 45, 78].</li>
+      <li><strong>Access Mode:</strong> Specified as either <strong><code>READ ONLY</code></strong> (data retrieval only) or <strong><code>READ WRITE</code></strong> (allows select, update, insert, delete, and create; the default unless isolation level is <code>READ UNCOMMITTED</code>, which defaults to <code>READ ONLY</code>)[cite: 45, 78].</li>
+    </ul>
+
+    <h3>SQL Isolation Levels and the Three Violations</h3>
+    <p>Programmers can trade strictness for performance by selecting one of four SQL <strong>isolation levels</strong>[cite: 46, 78, 79]. Running below <code>SERIALIZABLE</code> exposes a transaction to one or more of three violations[cite: 46, 78]:</p>
+    <ol>
+      <li><strong>Dirty read:</strong> Reading an uncommitted update made by another transaction that may later abort[cite: 46, 78].</li>
+      <li><strong>Nonrepeatable read:</strong> Reading a value, having another transaction update it, and seeing a different value on a second read[cite: 46, 78].</li>
+      <li><strong>Phantoms:</strong> New rows are added to the recordset being read—for example, <em>T</em><sub>1</sub> reads rows matching a <code>WHERE</code> clause while <em>T</em><sub>2</sub> inserts a new row <em>r</em> matching that same condition; <em>r</em> is a <strong>phantom record</strong> because it did not exist when <em>T</em><sub>1</sub> began[cite: 46, 78].</li>
+    </ol>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SQL Isolation Level</th>
+            <th style="text-align:center;">Dirty Read</th>
+            <th style="text-align:center;">Nonrepeatable Read</th>
+            <th style="text-align:center;">Phantom</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>READ UNCOMMITTED</code></td>
+            <td class="cell-yes">Yes</td>
+            <td class="cell-yes">Yes</td>
+            <td class="cell-yes">Yes</td>
+          </tr>
+          <tr>
+            <td><code>READ COMMITTED</code></td>
+            <td class="cell-no">No</td>
+            <td class="cell-yes">Yes</td>
+            <td class="cell-yes">Yes</td>
+          </tr>
+          <tr>
+            <td><code>REPEATABLE READ</code></td>
+            <td class="cell-no">No</td>
+            <td class="cell-no">No</td>
+            <td class="cell-yes">Yes</td>
+          </tr>
+          <tr>
+            <td><code>SERIALIZABLE</code></td>
+            <td class="cell-no">No</td>
+            <td class="cell-no">No</td>
+            <td class="cell-no">No</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><em>Yes</em> = violation is possible; <em>No</em> = violation is prevented[cite: 46, 79]. Notice that SQL defines <code>SERIALIZABLE</code> by preventing these three violations, which is not identical to theoretical conflict serializability in Section 7[cite: 78].</p>
+
+    <h3>Snapshot Isolation</h3>
+    <p>Used in several commercial DBMSs, <strong>snapshot isolation</strong> gives each transaction a consistent view of data items based on the <strong>committed values</strong> in the <strong>database snapshot (state) when the transaction starts</strong>[cite: 47, 79, 80]. Because any insertions, deletions, or updates occurring after the transaction starts are invisible to it, snapshot isolation guarantees that the <strong>phantom record problem will not occur</strong>[cite: 47, 79, 80]. <em>(Scope note: Neither the slides nor Chapter 20 covers how snapshot isolation resolves concurrent write conflicts; those protocol details are deferred beyond this chapter[cite: 47, 80].)</em></p>
+  </section>
+
+  <!-- ==================== SECTION 10 ==================== -->
+  <section class="study-section" id="sec-10">
+    <h2>10. Exam Cheat Sheet &amp; Practice Questions</h2>
+
+    <h3>Quick-Reference Cheat Sheet</h3>
+    <div class="cheat-grid">
+      <div class="cheat-box">
+        <h4>Core Model &amp; Concurrency Bugs</h4>
+        <ul>
+          <li><strong>Granularity:</strong> attribute, record, or disk block.</li>
+          <li><strong>4 Anomalies:</strong> Lost Update, Dirty Read (Temporary Update), Incorrect Summary, Unrepeatable Read.</li>
+          <li><strong>Interleaved</strong> = 1 CPU; <strong>Parallel</strong> = multiple CPUs.</li>
+        </ul>
+      </div>
+      <div class="cheat-box">
+        <h4>Log, States &amp; Recovery</h4>
+        <ul>
+          <li><strong>States:</strong> Active → Partially committed → Committed → Terminated (or Abort → Failed → Terminated).</li>
+          <li><strong>Force-Writing:</strong> flush log buffer to disk <em>before</em> commit point.</li>
+          <li><strong>UNDO</strong> = scan backward, restore <code>old_value</code> (no <code>[commit, T]</code> on disk). <strong>REDO</strong> = apply <code>new_value</code> (has <code>[commit, T]</code> on disk).</li>
+        </ul>
+      </div>
+      <div class="cheat-box">
+        <h4>Buffer Policies &amp; ACID</h4>
+        <ul>
+          <li><strong>DS:</strong> fixed domains (index/data/log) + LRU; variations: GRU, dynamic sizing.</li>
+          <li><strong>Hot Set:</strong> pin repeated-scan pages (nested-loop join inner file).</li>
+          <li><strong>DBMIN:</strong> QLSM locality set per file instance.</li>
+          <li><strong>ACID:</strong> A &amp; D = Recovery; C = Programmer; I = Concurrency Control.</li>
+        </ul>
+      </div>
+      <div class="cheat-box">
+        <h4>Schedules &amp; Serializability</h4>
+        <ul>
+          <li><strong>Conflict:</strong> diff Tx, same item, ≥1 write (R-W or W-W).</li>
+          <li><strong>Strict ⊂ Cascadeless ⊂ Recoverable</strong> (Strict → simple BFIM undo).</li>
+          <li><strong>Precedence Graph:</strong> <em>T<sub>i</sub></em> → <em>T<sub>j</sub></em> for W-R, R-W, W-W; serializable iff <strong>no cycles</strong>.</li>
+          <li><strong>Blind write:</strong> write without prior read; separates View from Conflict serializability.</li>
+        </ul>
+      </div>
+      <div class="cheat-box">
+        <h4>SQL Isolation &amp; Snapshot</h4>
+        <ul>
+          <li>No <code>Begin_Transaction</code>; must end with <code>COMMIT</code> or <code>ROLLBACK</code>.</li>
+          <li><code>READ UNCOMMITTED</code> (Y,Y,Y) → <code>READ COMMITTED</code> (N,Y,Y) → <code>REPEATABLE READ</code> (N,N,Y) → <code>SERIALIZABLE</code> (N,N,N).</li>
+          <li><strong>Snapshot isolation:</strong> reads committed values at Tx start → no phantoms.</li>
+        </ul>
+      </div>
+      <div class="cheat-box">
+        <h4>Flagged Slide Errata</h4>
+        <ul>
+          <li><strong>Slide 20-2:</strong> "local unit" → should be <strong>logical unit</strong>.</li>
+          <li><strong>Slide 20-4:</strong> Parallel bullet says "interleaved" → should be <strong>simultaneous parallel</strong>.</li>
+          <li><strong>Slide 20-28:</strong> "operations of <em>T<sub>j</sub></em>" → should be <strong><em>T<sub>i</sub></em></strong>.</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:10px;">[cite: 2, 4, 10, 18, 20, 21, 23, 24, 25, 26, 28, 29, 31, 38, 44, 45, 46, 47, 48]</p>
+
+    <h3>10 Exam-Style Questions</h3>
+    <div class="controls-bar" style="margin:0 0 14px;">
+      <button class="ctrl-btn primary" id="revealAllBtn">Reveal All Answers</button>
+      <button class="ctrl-btn" id="hideAllBtn">Hide All Answers</button>
+    </div>
+
+    <div id="qaContainer">
+      <!-- Q1 -->
+      <div class="qa-card">
+        <div class="qa-q">Q1 (Log Recovery Trace). A crash occurs when the persistent system log on disk contains the following records, while the database on disk currently holds <code>X = 50, Y = 20, Z = 100</code>. Assume the log buffer was force-written before any commit. Trace which transactions must be UNDONE and which must be REDONE, and give the final recovered values of <code>X</code>, <code>Y</code>, and <code>Z</code>.
+<pre>1. [start_transaction, T1]
+2. [write_item, T1, X, 50, 75]
+3. [start_transaction, T2]
+4. [write_item, T2, Y, 20, 35]
+5. [write_item, T1, Z, 100, 120]
+6. [commit, T1]
+7. [write_item, T2, Y, 35, 40]
+--- SYSTEM CRASH ---</pre></div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          <strong>Classification:</strong> <em>T</em><sub>1</sub> has both <code>[start_transaction, T1]</code> and <code>[commit, T1]</code> on disk → <strong>REDO <em>T</em><sub>1</sub></strong> (since its updated disk blocks may not have reached disk before the crash). <em>T</em><sub>2</sub> has <code>[start_transaction, T2]</code> but <em>no</em> <code>[commit, T2]</code> on disk → <strong>UNDO <em>T</em><sub>2</sub></strong>[cite: 20, 21, 59, 60].<br><br>
+          <strong>Step-by-step trace:</strong><br>
+          • <strong>UNDO <em>T</em><sub>2</sub> (scanning backward):</strong> Record 7 resets <code>Y</code> to <code>35</code>; Record 4 resets <code>Y</code> to <code>20</code>.<br>
+          • <strong>REDO <em>T</em><sub>1</sub> (applying new values):</strong> Record 2 sets <code>X := 75</code>; Record 5 sets <code>Z := 120</code>.<br>
+          <strong>Recovered database:</strong> <code>X = 75, Y = 20, Z = 120</code>[cite: 20, 21, 59, 60].
+        </div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="qa-card">
+        <div class="qa-q">Q2 (Log Recovery &amp; Force-Writing Trace). Suppose <em>T</em><sub>3</sub> updates <code>A</code> from 10 to 90 and writes <code>[commit, T3]</code> into the main-memory <em>log buffer</em>, and <em>T</em><sub>4</sub> updates <code>B</code> from 200 to 150 (also in the log buffer). Before the log buffer is flushed to disk, a system crash wipes main memory. The disk log only has:
+<pre>1. [start_transaction, T3]
+2. [write_item, T3, A, 10, 90]
+3. [start_transaction, T4]
+--- SYSTEM CRASH (log buffer lost!) ---</pre>
+        Explain what happens during recovery and why this demonstrates the necessity of <strong>force-writing</strong> before the commit point.</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          At crash time, main memory is lost, so recovery sees <em>only</em> what is on disk[cite: 21, 60]. On disk, neither <em>T</em><sub>3</sub> nor <em>T</em><sub>4</sub> has a <code>[commit, T]</code> record[cite: 21, 60]. Therefore, recovery traces backward and <strong>UNDOs <em>T</em><sub>3</sub></strong> by resetting <code>A := 10</code> (and rolls back <em>T</em><sub>4</sub>, which has no logged writes on disk)[cite: 20, 21, 59, 60].<br><br>
+          <strong>Why force-writing is required:</strong> Because <code>[commit, T3]</code> was never force-written to disk, <em>T</em><sub>3</sub>'s supposedly committed change (<code>A = 90</code>) is undone and lost—violating Durability! Force-writing guarantees the log buffer (including all writes and <code>[commit, T3]</code>) is on disk <em>before</em> <em>T</em><sub>3</sub> reaches its commit point[cite: 21, 26, 60].
+        </div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="qa-card">
+        <div class="qa-q">Q3 (Log Recovery Trace with Multiple Writes &amp; Abort). Given the disk log below (initial disk DB: <code>P = 5, Q = 10, R = 15</code>, and assume the dirty block for <code>R = 30</code> had already been flushed to disk by buffer replacement before the crash):
+<pre>1. [start_transaction, T1]
+2. [write_item, T1, P, 5, 8]
+3. [start_transaction, T2]
+4. [write_item, T2, Q, 10, 25]
+5. [abort, T2]
+6. [start_transaction, T3]
+7. [write_item, T3, R, 15, 30]
+8. [write_item, T1, P, 8, 12]
+9. [commit, T1]
+--- SYSTEM CRASH ---</pre>
+        Trace recovery step by step and state the final values of <code>P</code>, <code>Q</code>, and <code>R</code>.</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          • <strong><em>T</em><sub>1</sub>:</strong> Has <code>[commit, T1]</code> on disk → <strong>REDO</strong>: Record 2 sets <code>P := 8</code>, then Record 8 sets <code>P := 12</code>.<br>
+          • <strong><em>T</em><sub>2</sub>:</strong> Has <code>[abort, T2]</code> (no commit) → ensure <strong>UNDO</strong>: Record 4 resets <code>Q := 10</code>.<br>
+          • <strong><em>T</em><sub>3</sub>:</strong> Has <code>[start_transaction, T3]</code> but no commit → <strong>UNDO</strong> backward: Record 7 resets <code>R := 15</code> (fixing the prematurely flushed disk value of 30).<br>
+          <strong>Final values:</strong> <code>P = 12, Q = 10, R = 15</code>[cite: 20, 21, 59, 60].
+        </div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="qa-card">
+        <div class="qa-q">Q4 (Concurrency Anomalies). Initial values are <code>X = 100, Y = 50, A = 30</code>. Transaction <em>T</em><sub>1</sub> transfers <code>N = 10</code> from <code>X</code> to <code>Y</code>, while <em>T</em><sub>3</sub> computes <code>sum = A + X + Y</code>. If <em>T</em><sub>3</sub> reads <code>A</code>, then <em>T</em><sub>1</sub> reads and writes <code>X</code>, then <em>T</em><sub>3</sub> reads <code>X</code> and <code>Y</code>, and finally <em>T</em><sub>1</sub> reads and writes <code>Y</code>: what anomaly occurs, what sum does <em>T</em><sub>3</sub> compute, and what should the correct sum be?</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          <strong>Anomaly:</strong> The <strong>Incorrect Summary Problem</strong>[cite: 13, 54].<br>
+          <strong>Trace:</strong> <em>T</em><sub>3</sub> reads <code>A = 30</code>. <em>T</em><sub>1</sub> subtracts 10 from <code>X</code> and writes <code>X = 90</code>. <em>T</em><sub>3</sub> reads <code>X = 90</code> (after subtraction) and <code>Y = 50</code> (before <em>T</em><sub>1</sub> adds 10), computing <code>sum = 30 + 90 + 50 = 170</code>. Finally <em>T</em><sub>1</sub> writes <code>Y = 60</code>.<br>
+          <strong>Correct sum:</strong> <code>30 + 100 + 50 = 180</code> (or after <em>T</em><sub>1</sub> finishes, <code>30 + 90 + 60 = 180</code>). <em>T</em><sub>3</sub>'s result is off by <code>N = 10</code>[cite: 13, 54].
+        </div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="qa-card">
+        <div class="qa-q">Q5 (Precedence Graph &amp; Conflict Serializability). Test the following schedule for conflict serializability using the precedence graph algorithm. List every edge (with its conflicting item), determine whether it is conflict serializable, and give all equivalent serial schedules if any exist:
+<pre>S: r1(X); r2(Y); w2(Y); r3(Y); w1(X); r2(X); w3(Z); r1(Z);</pre></div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          <strong>Nodes:</strong> <em>T</em><sub>1</sub>, <em>T</em><sub>2</sub>, <em>T</em><sub>3</sub>.<br>
+          <strong>Edges from conflicting pairs:</strong><br>
+          • On <code>X</code>: <code>w1(X)</code> before <code>r2(X)</code> (W-R) → <strong><em>T</em><sub>1</sub> → <em>T</em><sub>2</sub></strong>.<br>
+          • On <code>Y</code>: <code>w2(Y)</code> before <code>r3(Y)</code> (W-R) → <strong><em>T</em><sub>2</sub> → <em>T</em><sub>3</sub></strong>.<br>
+          • On <code>Z</code>: <code>w3(Z)</code> before <code>r1(Z)</code> (W-R) → <strong><em>T</em><sub>3</sub> → <em>T</em><sub>1</sub></strong>.<br>
+          <strong>Cycle check:</strong> Cycle <em>T</em><sub>1</sub> → <em>T</em><sub>2</sub> → <em>T</em><sub>3</sub> → <em>T</em><sub>1</sub> exists!<br>
+          <strong>Verdict:</strong> <strong>Not conflict serializable</strong>; equivalent serial schedules: <strong>None</strong>[cite: 38, 71, 72].
+        </div>
+      </div>
+
+      <!-- Q6 -->
+      <div class="qa-card">
+        <div class="qa-q">Q6 (Precedence Graph — Acyclic Case). Test the following schedule for conflict serializability and find the equivalent serial schedule(s):
+<pre>S: r2(X); w2(X); r3(Y); r1(X); w3(Y); w1(X); r1(Y);</pre></div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          <strong>Edges:</strong><br>
+          • On <code>X</code>: <code>r2(X)</code> before <code>w1(X)</code> (R-W), <code>w2(X)</code> before <code>r1(X)</code> (W-R), and <code>w2(X)</code> before <code>w1(X)</code> (W-W) → <strong><em>T</em><sub>2</sub> → <em>T</em><sub>1</sub></strong> (label <em>X</em>).<br>
+          • On <code>Y</code>: <code>w3(Y)</code> before <code>r1(Y)</code> (W-R) → <strong><em>T</em><sub>3</sub> → <em>T</em><sub>1</sub></strong> (label <em>Y</em>).<br>
+          <strong>Cycle check:</strong> No cycles! (Both <em>T</em><sub>2</sub> and <em>T</em><sub>3</sub> have no incoming edges, and both point into <em>T</em><sub>1</sub>.)<br>
+          <strong>Verdict:</strong> <strong>Conflict serializable</strong>. Both <strong><em>T</em><sub>2</sub> → <em>T</em><sub>3</sub> → <em>T</em><sub>1</sub></strong> and <strong><em>T</em><sub>3</sub> → <em>T</em><sub>2</sub> → <em>T</em><sub>1</sub></strong> are valid equivalent serial schedules[cite: 38, 71, 72, 74].
+        </div>
+      </div>
+
+      <!-- Q7 -->
+      <div class="qa-card">
+        <div class="qa-q">Q7 (Recoverability Hierarchy &amp; BFIM). Why is a <strong>cascadeless</strong> schedule still not strong enough to guarantee that undoing an aborted transaction's <code>write_item(X)</code> can be done simply by restoring its before image (BFIM)? What property fixes this, and how?</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          A cascadeless schedule only prevents a transaction from <em>reading</em> uncommitted data—it does <strong>not</strong> stop another transaction <em>T</em><sub>2</sub> from <em>writing</em> item <em>X</em> while an earlier writer <em>T</em><sub>1</sub> is still uncommitted[cite: 30, 31, 66]. If <em>T</em><sub>1</sub> writes <em>X</em> (storing old value BFIM), then <em>T</em><sub>2</sub> overwrites <em>X</em>, and then <em>T</em><sub>1</sub> aborts, simply restoring <em>T</em><sub>1</sub>'s BFIM overwrites and destroys <em>T</em><sub>2</sub>'s update[cite: 31, 66].<br><br>
+          <strong>Fix:</strong> A <strong>strict schedule</strong> forbids transactions from <em>either reading or writing</em> <em>X</em> until the last transaction that wrote <em>X</em> has committed or aborted, guaranteeing no other write can intervene before <em>T</em><sub>1</sub>'s fate is decided[cite: 31, 66].
+        </div>
+      </div>
+
+      <!-- Q8 -->
+      <div class="qa-card">
+        <div class="qa-q">Q8 (Buffer Replacement Policies). A query performs a nested-loop join over two files while index pages and log pages are also heavily active in the DBMS cache. Compare how <strong>Domain Separation (DS)</strong>, <strong>Hot Set</strong>, and <strong>DBMIN</strong> handle buffer allocation, and explain DS's main weakness and its two variations.</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          • <strong>Domain Separation (DS):</strong> Splits the cache into fixed-size domains by page type (index, data, log) with LRU inside each domain. <em>Weakness:</em> static—cannot adapt to changing workloads. <em>Variations:</em> (1) <strong>GRU (Group LRU)</strong> prioritizes domains and replaces from the lowest-priority domain first; (2) dynamically adjusting the number of buffers per domain based on current workload[cite: 23, 60, 61].<br>
+          • <strong>Hot Set:</strong> Identifies the set of pages repeatedly scanned by the algorithm (the entire inner-loop file of the nested-loop join) and pins them without replacement until the join finishes[cite: 24, 61].<br>
+          • <strong>DBMIN:</strong> Uses <strong>QLSM</strong> (considering access method, file characteristics, and algorithm) to calculate a <strong>locality set</strong> for each <em>file instance</em> in the query and allocates buffers per file instance[cite: 25, 61].
+        </div>
+      </div>
+
+      <!-- Q9 -->
+      <div class="qa-card">
+        <div class="qa-q">Q9 (View Serializability vs. Conflict Serializability vs. Debit-Credit). Under what condition are conflict serializability and view serializability equivalent? What operation breaks that condition, and why can debit-credit transactions be correct under even less-stringent conditions?</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          They are equivalent under the <strong>constrained write assumption (no blind writes)</strong>, where every write to <em>X</em> is preceded by a read of <em>X</em> in the same transaction and depends on that read value[cite: 44, 76].<br>
+          The operation that breaks this is a <strong>blind write</strong>—writing <em>X</em> without first reading <em>X</em> (unconstrained write assumption), under which view serializability is less restrictive than conflict serializability[cite: 44, 76].<br>
+          <strong>Debit-credit transactions</strong> only add to or subtract from account balances; because addition and subtraction are <strong>commutative</strong>, nonserializable interleavings still produce the right balance as long as each <code>(read, update, write)</code> sequence on an item is not interrupted by conflicting operations[cite: 44, 77].
+        </div>
+      </div>
+
+      <!-- Q10 -->
+      <div class="qa-card">
+        <div class="qa-q">Q10 (SQL Isolation Levels &amp; Snapshot Isolation). A reporting transaction executes a <code>SELECT ... WHERE</code> query twice inside one transaction. At SQL's <code>REPEATABLE READ</code> isolation level, which anomalies are prevented and which anomaly can still occur? How does <strong>Snapshot Isolation</strong> prevent that remaining anomaly?</div>
+        <button class="ctrl-btn toggle-ans">Reveal Answer</button>
+        <div class="qa-ans">
+          At SQL <code>REPEATABLE READ</code>, <strong>Dirty Reads</strong> and <strong>Nonrepeatable Reads</strong> are prevented (No), but <strong>Phantoms</strong> can still occur (Yes)—another transaction can insert a new row matching the <code>WHERE</code> condition between the two reads[cite: 46, 78, 79].<br><br>
+          <strong>Snapshot Isolation</strong> prevents phantoms because the transaction only reads the <strong>committed values</strong> present in the database snapshot at the moment the transaction <strong>starts</strong>; any rows inserted, updated, or deleted after the transaction begins are not visible to it[cite: 47, 79, 80].
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function() {
+  /* ==================== Mobile Sidebar & Scroll Spy ==================== */
+  const sidebar = document.getElementById('sidebar');
+  const mobileToggle = document.getElementById('mobileToggle');
+  mobileToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+  document.querySelectorAll('.nav-list a').forEach(a => {
+    a.addEventListener('click', () => sidebar.classList.remove('open'));
+  });
+  const sections = document.querySelectorAll('section.study-section');
+  const navLinks = document.querySelectorAll('.nav-list a');
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) {
+        navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + en.target.id));
+      }
+    });
+  }, { rootMargin: '-18% 0px -70% 0px' });
+  sections.forEach(s => obs.observe(s));
+
+  /* ==================== 1. Concurrency Problems Simulator ==================== */
+  const concData = {
+    lost: {
+      cols: ['T₁', 'T₂'],
+      init: { 'DB.X': 80, 'DB.Y': 50, 'T1.X': '—', 'T1.Y': '—', 'T2.X': '—', 'Params': 'N=5, M=4' },
+      initNote: 'Initial state: Flight X has 80 reservations, Flight Y has 50. T₁ transfers N=5 from X→Y; T₂ books M=4 on X. Expected final X = 80 - 5 + 4 = 79.',
+      steps: [
+        { col: 0, op: 'read_item(X);', delta: { 'T1.X': 80 }, note: 'T₁ reads X = 80 from DB into its local variable.' },
+        { col: 0, op: 'X := X - N;', delta: { 'T1.X': 75 }, note: 'T₁ subtracts N=5 locally (T1.X = 75). DB.X is still 80!' },
+        { col: 1, op: 'read_item(X);', delta: { 'T2.X': 80 }, note: 'T₂ interleaves and reads DB.X = 80 BEFORE T₁ writes its update.' },
+        { col: 1, op: 'X := X + M;', delta: { 'T2.X': 84 }, note: 'T₂ adds M=4 to the stale value 80 → T2.X = 84.' },
+        { col: 0, op: 'write_item(X);', delta: { 'DB.X': 75 }, note: 'T₁ writes 75 into DB.X.' },
+        { col: 0, op: 'read_item(Y);', delta: { 'T1.Y': 50 }, note: 'T₁ reads Y = 50 from DB.' },
+        { col: 1, op: 'write_item(X);', delta: { 'DB.X': 84 }, bad: ['DB.X'], err: true, note: 'LOST UPDATE! T₂ writes 84 into DB.X, completely overwriting T₁’s subtraction of 5.' },
+        { col: 0, op: 'Y := Y + N;', delta: { 'T1.Y': 55 }, note: 'T₁ adds N=5 to Y locally → T1.Y = 55.' },
+        { col: 0, op: 'write_item(Y);', delta: { 'DB.Y': 55 }, bad: ['DB.X'], note: 'Done: DB.Y = 55 (correct), but DB.X = 84 instead of 79! Five reservations were lost.' }
+      ]
+    },
+    dirty: {
+      cols: ['T₁', 'T₂'],
+      init: { 'DB.X': 80, 'T1.X': '—', 'T2.X': '—', 'Status': 'Active' },
+      initNote: 'Initial state: DB.X = 80, N = 5, M = 4. Watch T₂ read an uncommitted ("dirty") update from T₁ before T₁ fails.',
+      steps: [
+        { col: 0, op: 'read_item(X);', delta: { 'T1.X': 80 }, note: 'T₁ reads X = 80.' },
+        { col: 0, op: 'X := X - N;', delta: { 'T1.X': 75 }, note: 'T₁ computes X = 75 locally.' },
+        { col: 0, op: 'write_item(X);', delta: { 'DB.X': 75 }, note: 'T₁ writes uncommitted value 75 to DB.X.' },
+        { col: 1, op: 'read_item(X);', delta: { 'T2.X': 75 }, bad: ['T2.X'], err: true, note: 'DIRTY READ! T₂ reads DB.X = 75 even though T₁ has not committed.' },
+        { col: 1, op: 'X := X + M;', delta: { 'T2.X': 79 }, bad: ['T2.X'], note: 'T₂ adds M=4 to the dirty value 75 → T2.X = 79.' },
+        { col: 1, op: 'write_item(X);', delta: { 'DB.X': 79 }, bad: ['DB.X'], note: 'T₂ writes 79 (derived from dirty data) into DB.X.' },
+        { col: 0, op: 'read_item(Y); [FAILS!]', delta: { 'Status': 'T₁ Failed → Rollback X', 'DB.X': 'Corrupted (T₂ used dirty 75)' }, bad: ['Status', 'DB.X'], err: true, note: 'T₁ fails and must roll back X to 80 — but T₂ already read and built its update on the temporary incorrect value 75!' }
+      ]
+    },
+    summary: {
+      cols: ['T₁', 'T₃'],
+      init: { 'DB.A': 20, 'DB.X': 80, 'DB.Y': 50, 'T3.sum': 0 },
+      initNote: 'Initial total A + X + Y = 150. T₁ transfers N = 5 from X to Y (total stays 150). T₃ sums A, X, and Y.',
+      steps: [
+        { col: 1, op: 'sum := 0;', delta: { 'T3.sum': 0 }, note: 'T₃ initializes its aggregate sum to 0.' },
+        { col: 1, op: 'read_item(A);', delta: {}, note: 'T₃ reads A = 20.' },
+        { col: 1, op: 'sum := sum + A;', delta: { 'T3.sum': 20 }, note: 'T₃ adds A (20) → sum = 20.' },
+        { col: 0, op: 'read_item(X);', delta: {}, note: 'T₁ starts transfer: reads X = 80.' },
+        { col: 0, op: 'X := X - N;', delta: {}, note: 'T₁ subtracts N = 5 locally → 75.' },
+        { col: 0, op: 'write_item(X);', delta: { 'DB.X': 75 }, note: 'T₁ writes updated X = 75 to DB (Y has not been updated yet!).' },
+        { col: 1, op: 'read_item(X);', delta: {}, note: 'T₃ reads X = 75 (AFTER N=5 was subtracted).' },
+        { col: 1, op: 'sum := sum + X;', delta: { 'T3.sum': 95 }, note: 'T₃ adds 75 → sum = 95.' },
+        { col: 1, op: 'read_item(Y);', delta: {}, err: true, note: 'T₃ reads Y = 50 (BEFORE N=5 is added!).' },
+        { col: 1, op: 'sum := sum + Y;', delta: { 'T3.sum': 145 }, bad: ['T3.sum'], err: true, note: 'INCORRECT SUMMARY! T₃ computes sum = 145 — off by N = 5 from the true total 150.' },
+        { col: 0, op: 'read_item(Y);', delta: {}, bad: ['T3.sum'], note: 'T₁ now reads Y = 50.' },
+        { col: 0, op: 'Y := Y + N;', delta: {}, bad: ['T3.sum'], note: 'T₁ adds N = 5 → 55.' },
+        { col: 0, op: 'write_item(Y);', delta: { 'DB.Y': 55 }, bad: ['T3.sum'], note: 'DB total is 20 + 75 + 55 = 150, consistent, but T₃ reported 145.' }
+      ]
+    },
+    unrep: {
+      cols: ['T₁', 'T₂'],
+      init: { 'DB.X': 12, 'T1 Read #1': '—', 'T1 Read #2': '—' },
+      initNote: 'Airline example: Flight X has 12 seats available. T₁ checks availability, then checks again before booking.',
+      steps: [
+        { col: 0, op: 'read_item(X);  // 1st read', delta: { 'T1 Read #1': 12 }, note: 'T₁ reads X = 12 seats on flight X.' },
+        { col: 1, op: 'read_item(X);', delta: {}, note: 'Another transaction T₂ reads X = 12.' },
+        { col: 1, op: 'X := X - 3;', delta: {}, note: 'T₂ reserves 3 seats locally (remaining = 9).' },
+        { col: 1, op: 'write_item(X);', delta: { 'DB.X': 9 }, note: 'T₂ updates DB.X to 9.' },
+        { col: 0, op: 'read_item(X);  // 2nd read', delta: { 'T1 Read #2': 9 }, bad: ['T1 Read #1', 'T1 Read #2'], err: true, note: 'UNREPEATABLE READ! T₁ read X twice inside the same transaction and got 12 first, then 9.' }
+      ]
+    }
+  };
+
+  let curConc = 'lost', concStep = 0;
+  function renderConc() {
+    const d = concData[curConc];
+    const state = Object.assign({}, d.init);
+    let lastChanged = [];
+    let lastBad = [];
+    for (let i = 0; i < concStep; i++) {
+      const s = d.steps[i];
+      lastChanged = Object.keys(s.delta);
+      lastBad = s.bad || [];
+      Object.assign(state, s.delta);
+    }
+    let html = `<table class="sim-table"><thead><tr><th style="width:42px;">Time</th><th>${d.cols[0]}</th><th>${d.cols[1]}</th></tr></thead><tbody>`;
+    d.steps.forEach((s, idx) => {
+      const stepNum = idx + 1;
+      let cls = 'sim-row';
+      if (stepNum < concStep) cls += ' done';
+      else if (stepNum === concStep) cls += s.err ? ' error-step' : ' current';
+      html += `<tr class="${cls}"><td style="text-align:center;">${stepNum}</td><td>${s.col === 0 ? s.op : ''}</td><td>${s.col === 1 ? s.op : ''}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('concTableWrap').innerHTML = html;
+
+    let kvHtml = '';
+    Object.entries(state).forEach(([k, v]) => {
+      let c = 'kv-chip';
+      if (lastBad.includes(k)) c += ' bad';
+      else if (concStep > 0 && lastChanged.includes(k)) c += ' changed';
+      kvHtml += `<div class="${c}"><strong>${k}:</strong> ${v}</div>`;
+    });
+    document.getElementById('concStateKV').innerHTML = kvHtml;
+    document.getElementById('concTitle').textContent = concStep === 0 ? 'Initial State (Before Execution)' : `State After Step ${concStep}`;
+    document.getElementById('concExplain').textContent = concStep === 0 ? d.initNote : d.steps[concStep - 1].note;
+    document.getElementById('concCounter').textContent = `Step ${concStep} / ${d.steps.length}`;
+    document.getElementById('concPrev').disabled = concStep === 0;
+    document.getElementById('concNext').disabled = concStep === d.steps.length;
+  }
+  document.getElementById('concTabs').addEventListener('click', e => {
+    if (!e.target.matches('.tab-btn')) return;
+    document.querySelectorAll('#concTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    curConc = e.target.dataset.case;
+    concStep = 0;
+    renderConc();
+  });
+  document.getElementById('concPrev').addEventListener('click', () => { if (concStep > 0) { concStep--; renderConc(); } });
+  document.getElementById('concNext').addEventListener('click', () => { if (concStep < concData[curConc].steps.length) { concStep++; renderConc(); } });
+  document.getElementById('concReset').addEventListener('click', () => { concStep = 0; renderConc(); });
+  renderConc();
+
+  /* ==================== 2. State Transition Stepper ==================== */
+  const statePaths = {
+    commit: [
+      { node: 'n-active', edge: 'e-begin', text: '1. BEGIN_TRANSACTION moves the transaction into the Active state.' },
+      { node: 'n-active', edge: 'e-rw', text: '2. While Active, the transaction executes its READ and WRITE operations (self-loop).' },
+      { node: 'n-partial', edge: 'e-end', text: '3. END_TRANSACTION moves it to Partially committed: concurrency checks & log force-writing occur here.' },
+      { node: 'n-committed', edge: 'e-commit', text: '4. Checks pass → COMMIT_TRANSACTION! Transaction reaches its commit point and enters Committed.' },
+      { node: 'n-terminated', edge: 'e-commTerm', text: '5. Transaction leaves the system (Terminated); its running metadata is cleared from system tables.' }
+    ],
+    abortActive: [
+      { node: 'n-active', edge: 'e-begin', text: '1. BEGIN_TRANSACTION moves the transaction into the Active state.' },
+      { node: 'n-active', edge: 'e-rw', text: '2. Transaction executes some READ/WRITE operations, then encounters a failure or error.' },
+      { node: 'n-failed', edge: 'e-abortA', text: '3. ABORT / ROLLBACK moves it directly from Active to Failed; executed WRITEs must be undone.' },
+      { node: 'n-terminated', edge: 'e-failTerm', text: '4. After rollback, it enters Terminated and leaves the system (may be restarted later as a new transaction).' }
+    ],
+    abortPartial: [
+      { node: 'n-active', edge: 'e-begin', text: '1. BEGIN_TRANSACTION enters the Active state.' },
+      { node: 'n-partial', edge: 'e-end', text: '2. Reads/writes finish; END_TRANSACTION moves it to Partially committed.' },
+      { node: 'n-failed', edge: 'e-abortP', text: '3. A serializability or recovery check fails → ABORT moves it from Partially committed to Failed (rollback required).' },
+      { node: 'n-terminated', edge: 'e-failTerm', text: '4. Transaction enters Terminated and leaves the system.' }
+    ]
+  };
+  let curPath = 'commit', stIdx = 0;
+  function renderState() {
+    const seq = statePaths[curPath];
+    const step = seq[stIdx];
+    ['n-active','n-partial','n-committed','n-failed','n-terminated'].forEach(id => {
+      const el = document.getElementById(id).querySelector('ellipse');
+      const isCur = id === step.node;
+      el.setAttribute('fill', isCur ? (id === 'n-failed' ? '#fee2e2' : id === 'n-committed' ? '#dcfce7' : '#e0f2fe') : '#fff');
+      el.setAttribute('stroke', isCur ? (id === 'n-failed' ? '#dc2626' : id === 'n-committed' ? '#15803d' : '#0369a1') : '#334155');
+      el.setAttribute('stroke-width', isCur ? '3.2' : '2');
+    });
+    ['e-begin','e-rw','e-end','e-commit','e-abortA','e-abortP','e-failTerm','e-commTerm'].forEach(id => {
+      const el = document.getElementById(id);
+      const isCur = id === step.edge;
+      el.setAttribute('stroke', isCur ? '#0369a1' : '#94a3b8');
+      el.setAttribute('stroke-width', isCur ? '3.2' : '2');
+      el.setAttribute('marker-end', isCur ? 'url(#stArrHi)' : 'url(#stArr)');
+    });
+    document.getElementById('stateNote').textContent = step.text;
+    document.getElementById('stCounter').textContent = `Step ${stIdx + 1} / ${seq.length}`;
+    document.getElementById('stPrev').disabled = stIdx === 0;
+    document.getElementById('stNext').disabled = stIdx === seq.length - 1;
+  }
+  document.getElementById('statePaths').addEventListener('click', e => {
+    if (!e.target.matches('.tab-btn')) return;
+    document.querySelectorAll('#statePaths .tab-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    curPath = e.target.dataset.path;
+    stIdx = 0;
+    renderState();
+  });
+  document.getElementById('stPrev').addEventListener('click', () => { if (stIdx > 0) { stIdx--; renderState(); } });
+  document.getElementById('stNext').addEventListener('click', () => { if (stIdx < statePaths[curPath].length - 1) { stIdx++; renderState(); } });
+  document.getElementById('stReset').addEventListener('click', () => { stIdx = 0; renderState(); });
+  renderState();
+
+  /* ==================== 3. Log, Force-Write & Recovery Simulator ==================== */
+  const logSteps = [
+    {
+      ramLog: [], diskLog: [], ramDb: ['X = 100 (clean)', 'Y = 50 (clean)'], diskDb: ['X = 100', 'Y = 50'],
+      note: 'Initial state: DB on disk has X = 100, Y = 50. System log is empty.'
+    },
+    {
+      ramLog: [{ t: '[start_transaction, T1]', c: 'hl-new' }, { t: '[write_item, T1, X, 100, 90]', c: 'hl-new' }],
+      diskLog: [], ramDb: ['X = 90 (modified by T1)', 'Y = 50 (clean)'], diskDb: ['X = 100', 'Y = 50'],
+      note: 'T₁ starts and writes X := 90 in the DB buffer. Log records enter the RAM Log Buffer first (disk is not yet updated).'
+    },
+    {
+      ramLog: [{ t: '[start_transaction, T1]' }, { t: '[write_item, T1, X, 100, 90]' }, { t: '[commit, T1]', c: 'hl-new' }],
+      diskLog: [], ramDb: ['X = 90 (modified by T1)', 'Y = 50 (clean)'], diskDb: ['X = 100', 'Y = 50'],
+      note: 'T₁ finishes its operations and appends [commit, T1] to the Log Buffer. Before T₁ reaches its commit point, the log buffer must be force-written!'
+    },
+    {
+      ramLog: [],
+      diskLog: [{ t: '[start_transaction, T1]', c: 'hl-new' }, { t: '[write_item, T1, X, 100, 90]', c: 'hl-new' }, { t: '[commit, T1]', c: 'hl-new' }],
+      ramDb: ['X = 90 (still in RAM buffer!)', 'Y = 50 (clean)'], diskDb: ['X = 100 (not flushed yet)', 'Y = 50'],
+      note: 'FORCE-WRITE: The Log Buffer is flushed to the Disk Log. T₁ is now committed! Notice X = 90 is still only in the main-memory DB buffer.'
+    },
+    {
+      ramLog: [{ t: '[start_transaction, T2]', c: 'hl-new' }, { t: '[write_item, T2, Y, 50, 70]', c: 'hl-new' }],
+      diskLog: [{ t: '[start_transaction, T1]' }, { t: '[write_item, T1, X, 100, 90]' }, { t: '[commit, T1]' }],
+      ramDb: ['X = 90', 'Y = 70 (modified by T2)'], diskDb: ['X = 100', 'Y = 70 (flushed early by cache!)'],
+      note: 'T₂ starts, writes Y := 70, and buffer replacement flushes T₂’s log & Y = 70 to disk — but T₂ has NOT committed yet.'
+    },
+    {
+      ramLog: [], crashed: true,
+      diskLog: [{ t: '[start_transaction, T1]' }, { t: '[write_item, T1, X, 100, 90]' }, { t: '[commit, T1]' }, { t: '[start_transaction, T2]' }, { t: '[write_item, T2, Y, 50, 70]' }],
+      ramDb: [], diskDb: ['X = 100 (T1’s write lost from RAM!)', 'Y = 70 (T2’s uncommitted write on disk!)'],
+      note: 'SYSTEM CRASH! Main memory (Log Buffer and DB Buffers) is wiped. On disk, X is stale (missing committed T₁) and Y has dirty data (from uncommitted T₂).'
+    },
+    {
+      ramLog: [],
+      diskLog: [{ t: '[start_transaction, T1]' }, { t: '[write_item, T1, X, 100, 90]' }, { t: '[commit, T1]' }, { t: '[start_transaction, T2]', c: 'hl-undo' }, { t: '[write_item, T2, Y, 50, 70]', c: 'hl-undo' }],
+      ramDb: ['Recovery scans Disk Log backward...'], diskDb: ['X = 100', 'Y = 50 (UNDO T2: restored old_value = 50)'],
+      note: 'RECOVERY STEP 1 (UNDO): T₂ has [start_transaction, T2] but NO [commit, T2] on disk. Tracing backward resets Y to its old_value = 50.'
+    },
+    {
+      ramLog: [],
+      diskLog: [{ t: '[start_transaction, T1]', c: 'hl-redo' }, { t: '[write_item, T1, X, 100, 90]', c: 'hl-redo' }, { t: '[commit, T1]', c: 'hl-redo' }, { t: '[start_transaction, T2]' }, { t: '[write_item, T2, Y, 50, 70]' }],
+      ramDb: ['Recovery complete!'], diskDb: ['X = 90 (REDO T1: applied new_value = 90)', 'Y = 50 (consistent!)'],
+      note: 'RECOVERY STEP 2 (REDO): T₁ has [commit, T1] on disk (thanks to force-writing). Recovery redoes [write_item, T1, X, 100, 90] → X = 90. Consistent state restored!'
+    }
+  ];
+  let logIdx = 0;
+  function renderLog() {
+    const s = logSteps[logIdx];
+    const fmt = arr => arr.length ? arr.map(item => typeof item === 'string' ? `<div class="log-line">${item}</div>` : `<div class="log-line ${item.c || ''}">${item.t}</div>`).join('') : '<span style="color:#94a3b8;">(empty)</span>';
+    document.getElementById('logRamBody').innerHTML = s.crashed ? '<span style="color:#b91c1c;font-weight:700;">⚡ WIPED BY CRASH</span>' : fmt(s.ramLog);
+    document.getElementById('dbRamBody').innerHTML = s.crashed ? '<span style="color:#b91c1c;font-weight:700;">⚡ WIPED BY CRASH</span>' : fmt(s.ramDb);
+    document.getElementById('logRamHead').className = 'mem-head ' + (s.crashed ? 'crashed' : 'ram');
+    document.getElementById('dbRamHead').className = 'mem-head ' + (s.crashed ? 'crashed' : 'ram');
+    document.getElementById('logDiskBody').innerHTML = fmt(s.diskLog);
+    document.getElementById('dbDiskBody').innerHTML = fmt(s.diskDb);
+    document.getElementById('logExplain').textContent = s.note;
+    document.getElementById('logCounter').textContent = `Step ${logIdx + 1} / ${logSteps.length}`;
+    document.getElementById('logPrev').disabled = logIdx === 0;
+    document.getElementById('logNext').disabled = logIdx === logSteps.length - 1;
+  }
+  document.getElementById('logPrev').addEventListener('click', () => { if (logIdx > 0) { logIdx--; renderLog(); } });
+  document.getElementById('logNext').addEventListener('click', () => { if (logIdx < logSteps.length - 1) { logIdx++; renderLog(); } });
+  document.getElementById('logReset').addEventListener('click', () => { logIdx = 0; renderLog(); });
+  renderLog();
+
+  /* ==================== 4. Result Equivalence Mini Tester ==================== */
+  const resInput = document.getElementById('resEqInput');
+  const resOut = document.getElementById('resEqOut');
+  function updateResEq() {
+    const x = parseFloat(resInput.value);
+    if (isNaN(x)) { resOut.textContent = 'Enter a number.'; return; }
+    const s1 = +(x + 10).toFixed(4);
+    const s2 = +(x * 1.1).toFixed(4);
+    const match = Math.abs(s1 - s2) < 1e-9;
+    resOut.innerHTML = `<code>S₁ (X+10) = ${s1}</code> &nbsp;|&nbsp; <code>S₂ (X*1.1) = ${s2}</code> &nbsp;→&nbsp; <strong style="color:${match ? '#15803d' : '#b91c1c'}">${match ? 'Accidental match! (Only happens at X = 100)' : 'Different final states — NOT result equivalent!'}</strong>`;
+  }
+  resInput.addEventListener('input', updateResEq);
+  updateResEq();
+
+  /* ==================== 5. Precedence Graph Builder (Schedules A–F) ==================== */
+  const pgSchedules = {
+    A: {
+      txs: ['T1', 'T2'],
+      ops: [
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' }
+      ],
+      verdict: 'No cycle → Serializable (Serial Schedule A: T₁ → T₂).'
+    },
+    B: {
+      txs: ['T1', 'T2'],
+      ops: [
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' }
+      ],
+      verdict: 'No cycle → Serializable (Serial Schedule B: T₂ → T₁).'
+    },
+    C: {
+      txs: ['T1', 'T2'],
+      ops: [
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' }
+      ],
+      verdict: 'CYCLE: T₁ → T₂ (X) and T₂ → T₁ (X) → NOT Conflict Serializable!'
+    },
+    D: {
+      txs: ['T1', 'T2'],
+      ops: [
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' }
+      ],
+      verdict: 'No cycle → Conflict Serializable! Equivalent to Serial Schedule A (T₁ → T₂).'
+    },
+    E: {
+      txs: ['T1', 'T2', 'T3'],
+      ops: [
+        { t: 'T2', type: 'r', item: 'Z', txt: 'read_item(Z)' },
+        { t: 'T2', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T2', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T3', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T3', type: 'r', item: 'Z', txt: 'read_item(Z)' },
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T3', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T3', type: 'w', item: 'Z', txt: 'write_item(Z)' },
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' }
+      ],
+      verdict: 'CYCLES FOUND! Cycle 1: X(T₁→T₂), Y(T₂→T₁). Cycle 2: X(T₁→T₂), Y,Z(T₂→T₃), Y(T₃→T₁). Equivalent serial schedules: None.'
+    },
+    F: {
+      txs: ['T1', 'T2', 'T3'],
+      ops: [
+        { t: 'T3', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T3', type: 'r', item: 'Z', txt: 'read_item(Z)' },
+        { t: 'T1', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T1', type: 'w', item: 'X', txt: 'write_item(X)' },
+        { t: 'T3', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T3', type: 'w', item: 'Z', txt: 'write_item(Z)' },
+        { t: 'T2', type: 'r', item: 'Z', txt: 'read_item(Z)' },
+        { t: 'T1', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T1', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T2', type: 'r', item: 'Y', txt: 'read_item(Y)' },
+        { t: 'T2', type: 'w', item: 'Y', txt: 'write_item(Y)' },
+        { t: 'T2', type: 'r', item: 'X', txt: 'read_item(X)' },
+        { t: 'T2', type: 'w', item: 'X', txt: 'write_item(X)' }
+      ],
+      verdict: 'NO CYCLES → Conflict Serializable! Unique equivalent serial schedule: T₃ → T₁ → T₂.'
+    }
+  };
+
+  let curPg = 'A', pgStep = 0;
+
+  function computePgEdges(sched, upTo) {
+    const edgeMap = {}; // "T1->T2" => Set of items
+    const newEdges = [];
+    for (let j = 0; j < upTo; j++) {
+      const opJ = sched.ops[j];
+      for (let i = 0; i < j; i++) {
+        const opI = sched.ops[i];
+        if (opI.t !== opJ.t && opI.item === opJ.item && (opI.type === 'w' || opJ.type === 'w')) {
+          const key = `${opI.t}->${opJ.t}`;
+          if (!edgeMap[key]) edgeMap[key] = new Set();
+          const had = edgeMap[key].has(opJ.item);
+          edgeMap[key].add(opJ.item);
+          if (j === upTo - 1 && !had) {
+            newEdges.push(`${opI.t} → ${opJ.t} (${opI.type.toUpperCase()}-${opJ.type.toUpperCase()} on ${opJ.item})`);
+          }
+        }
+      }
+    }
+    // Cycle detection (DFS)
+    const adj = {};
+    sched.txs.forEach(t => adj[t] = []);
+    Object.keys(edgeMap).forEach(k => {
+      const [u, v] = k.split('->');
+      adj[u].push(v);
+    });
+    const inCycleEdges = new Set();
+    // Mark edge (u->v) as in cycle if v can reach u
+    Object.keys(edgeMap).forEach(k => {
+      const [u, v] = k.split('->');
+      const seen = new Set();
+      const stack = [v];
+      while (stack.length) {
+        const cur = stack.pop();
+        if (cur === u) { inCycleEdges.add(k); break; }
+        if (!seen.has(cur)) {
+          seen.add(cur);
+          (adj[cur] || []).forEach(nxt => stack.push(nxt));
+        }
+      }
+    });
+    return { edgeMap, newEdges, inCycleEdges };
+  }
+
+  function renderPg() {
+    const sched = pgSchedules[curPg];
+    const { edgeMap, newEdges, inCycleEdges } = computePgEdges(sched, pgStep);
+    const hasCycle = inCycleEdges.size > 0;
+
+    // Render schedule table
+    let th = `<table class="sim-table"><thead><tr><th style="width:32px;">#</th>`;
+    sched.txs.forEach(t => th += `<th>${t}</th>`);
+    th += '</tr></thead><tbody>';
+    sched.ops.forEach((op, idx) => {
+      const n = idx + 1;
+      let cls = 'sim-row';
+      if (n < pgStep) cls += ' done';
+      else if (n === pgStep) cls += hasCycle ? ' error-step' : ' current';
+      th += `<tr class="${cls}"><td style="text-align:center;">${n}</td>`;
+      sched.txs.forEach(t => th += `<td>${op.t === t ? op.txt : ''}</td>`);
+      th += '</tr>';
+    });
+    th += '</tbody></table>';
+    document.getElementById('pgTableWrap').innerHTML = th;
+
+    // Render SVG
+    const is3 = sched.txs.length === 3;
+    const pos = is3
+      ? { T1: [85, 78], T2: [275, 78], T3: [180, 192] }
+      : { T1: [85, 118], T2: [275, 118] };
+
+    let svg = `<defs>
+      <marker id="pgArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0,1 L9,5 L0,9 z" fill="#0369a1"/>
+      </marker>
+      <marker id="pgArrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0,1 L9,5 L0,9 z" fill="#dc2626"/>
+      </marker>
+    </defs>`;
+
+    const R = 24;
+    // Draw edges with clean non-overlapping curves
+    const edgeSpecs = {
+      'T1->T2': is3 ? { d: 'M108,70 Q180,30 252,70', lx: 180, ly: 42 } : { d: 'M106,130 Q180,175 254,130', lx: 180, ly: 168 },
+      'T2->T1': is3 ? { d: 'M252,86 Q180,122 108,86', lx: 180, ly: 118 } : { d: 'M254,106 Q180,61 106,106', lx: 180, ly: 76 },
+      'T2->T3': { d: 'M266,101 Q258,162 204,186', lx: 274, ly: 158 },
+      'T3->T2': { d: 'M200,178 Q230,136 259,96', lx: 245, ly: 152 },
+      'T3->T1': { d: 'M156,186 Q102,162 94,101', lx: 84, ly: 158 },
+      'T1->T3': { d: 'M101,96 Q130,136 160,178', lx: 116, ly: 152 }
+    };
+
+    Object.entries(edgeMap).forEach(([k, itemSet]) => {
+      const sp = edgeSpecs[k];
+      if (!sp) return;
+      const cyc = inCycleEdges.has(k);
+      const col = cyc ? '#dc2626' : '#0369a1';
+      const mk = cyc ? 'url(#pgArrRed)' : 'url(#pgArr)';
+      const lbl = Array.from(itemSet).join(', ');
+      svg += `<path d="${sp.d}" fill="none" stroke="${col}" stroke-width="${cyc ? 2.8 : 2.2}" marker-end="${mk}"/>`;
+      svg += `<rect x="${sp.lx - 18}" y="${sp.ly - 12}" width="36" height="17" rx="4" fill="#ffffff" opacity="0.92"/>`;
+      svg += `<text x="${sp.lx}" y="${sp.ly + 1}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">${lbl}</text>`;
+    });
+
+    // Draw nodes
+    sched.txs.forEach(t => {
+      const [cx, cy] = pos[t];
+      svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#f8fafc" stroke="#0f172a" stroke-width="2.2"/>`;
+      svg += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">${t.replace('T', 'T')}</text>`;
+    });
+    document.getElementById('pgSvg').innerHTML = svg;
+
+    // Explanation note
+    const noteEl = document.getElementById('pgNote');
+    if (pgStep === 0) {
+      noteEl.innerHTML = `<strong>Step 1 of Algorithm:</strong> Created one node per transaction (${sched.txs.join(', ')}). Click <em>Next Operation</em> to scan the schedule for conflicts.`;
+    } else if (pgStep === sched.ops.length) {
+      const added = newEdges.length ? `New edge(s): <code>${newEdges.join('; ')}</code>. ` : '';
+      noteEl.innerHTML = `${added}<strong style="color:${hasCycle ? '#b91c1c' : '#15803d'}">${sched.verdict}</strong>`;
+    } else {
+      const curOp = sched.ops[pgStep - 1];
+      if (newEdges.length) {
+        noteEl.innerHTML = `Op #${pgStep} (${curOp.t}: <code>${curOp.txt}</code>) creates edge(s): <strong>${newEdges.join('; ')}</strong>.` + (hasCycle ? ' <span style="color:#b91c1c;font-weight:700;">Cycle detected!</span>' : '');
+      } else {
+        noteEl.innerHTML = `Op #${pgStep} (${curOp.t}: <code>${curOp.txt}</code>) introduces no new conflict edge.`;
+      }
+    }
+    document.getElementById('pgCounter').textContent = `Op ${pgStep} / ${sched.ops.length}`;
+    document.getElementById('pgPrev').disabled = pgStep === 0;
+    document.getElementById('pgNext').disabled = pgStep === sched.ops.length;
+  }
+
+  document.getElementById('pgTabs').addEventListener('click', e => {
+    if (!e.target.matches('.tab-btn')) return;
+    document.querySelectorAll('#pgTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    curPg = e.target.dataset.sched;
+    pgStep = 0;
+    renderPg();
+  });
+  document.getElementById('pgPrev').addEventListener('click', () => { if (pgStep > 0) { pgStep--; renderPg(); } });
+  document.getElementById('pgNext').addEventListener('click', () => { if (pgStep < pgSchedules[curPg].ops.length) { pgStep++; renderPg(); } });
+  document.getElementById('pgAll').addEventListener('click', () => { pgStep = pgSchedules[curPg].ops.length; renderPg(); });
+  document.getElementById('pgReset').addEventListener('click', () => { pgStep = 0; renderPg(); });
+  renderPg();
+
+  /* ==================== 6. Exam Question Toggles ==================== */
+  document.querySelectorAll('.toggle-ans').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ans = btn.nextElementSibling;
+      const open = ans.classList.toggle('open');
+      btn.textContent = open ? 'Hide Answer' : 'Reveal Answer';
+    });
+  });
+  document.getElementById('revealAllBtn').addEventListener('click', () => {
+    document.querySelectorAll('.qa-ans').forEach(a => a.classList.add('open'));
+    document.querySelectorAll('.toggle-ans').forEach(b => b.textContent = 'Hide Answer');
+  });
+  document.getElementById('hideAllBtn').addEventListener('click', () => {
+    document.querySelectorAll('.qa-ans').forEach(a => a.classList.remove('open'));
+    document.querySelectorAll('.toggle-ans').forEach(b => b.textContent = 'Reveal Answer');
+  });
+})();
+</script>
+</body>
+</html>

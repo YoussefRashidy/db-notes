@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concurrency Control Techniques — Comprehensive Study Guide</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --surface-accent: #eff6ff;
+      --surface-warn: #fefce8;
+      --border: #dbe3ee;
+      --border-strong: #94a3b8;
+      --text: #1e293b;
+      --text-muted: #475569;
+      --heading: #0f172a;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --yes-bg: #dcfce7;
+      --yes-text: #166534;
+      --no-bg: #fee2e2;
+      --no-text: #991b1b;
+      --code-bg: #eef2f7;
+      --code-text: #0f172a;
+      --mark-bg: #fde047;
+      --mark-active: #f97316;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
+      --sidebar-w: 285px;
+      --content-font-size: 16px;
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --surface-accent: #172554;
+      --surface-warn: #2c2410;
+      --border: #273449;
+      --border-strong: #475569;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --heading: #f8fafc;
+      --accent: #60a5fa;
+      --accent-dark: #93c5fd;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --yes-bg: #14532d;
+      --yes-text: #bbf7d0;
+      --no-bg: #7f1d1d;
+      --no-text: #fecaca;
+      --code-bg: #1e293b;
+      --code-text: #f1f5f9;
+      --mark-bg: #854d0e;
+      --mark-active: #ea580c;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 24px;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: var(--content-font-size);
+      line-height: 1.68;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    /* Reading Progress Bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: transparent;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 60;
+      transition: transform 0.22s ease;
+    }
+
+    .sidebar-header {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--heading);
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .sidebar-controls {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .search-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      min-height: 24px;
+    }
+
+    .search-nav-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .search-nav-btns .tool-btn {
+      padding: 2px 7px;
+      font-size: 0.75rem;
+    }
+
+    .nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px 24px;
+    }
+
+    .nav-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .nav-item {
+      margin-bottom: 2px;
+    }
+
+    .nav-link {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 7px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 500;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover {
+      background: var(--surface-alt);
+      color: var(--heading);
+    }
+
+    .nav-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .nav-sublist {
+      list-style: none;
+      margin: 2px 0 6px 14px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .nav-sublink {
+      display: block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.79rem;
+      line-height: 1.32;
+    }
+
+    .nav-sublink:hover {
+      color: var(--heading);
+      background: var(--surface-alt);
+    }
+
+    .nav-sublink.active {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Mobile topbar */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .mobile-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--heading);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 55;
+    }
+
+    .backdrop.open {
+      display: block;
+    }
+
+    /* Main Content */
+    .main-wrap {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      min-width: 0;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 36px 36px 88px;
+    }
+
+    /* Document Header */
+    .doc-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 30px 32px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 28px;
+    }
+
+    .doc-chapter {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 8px;
+    }
+
+    .doc-header h1 {
+      margin: 0 0 10px;
+      font-size: 2rem;
+      line-height: 1.2;
+      color: var(--heading);
+    }
+
+    .doc-subtitle {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Sections */
+    .study-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 32px;
+      margin-bottom: 26px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .study-section h2 {
+      margin: 0 0 16px;
+      font-size: 1.42rem;
+      line-height: 1.3;
+      color: var(--heading);
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .study-section h3 {
+      margin: 26px 0 12px;
+      font-size: 1.12rem;
+      line-height: 1.35;
+      color: var(--heading);
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Callouts & Definitions */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--surface-accent);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 16px 20px;
+      margin: 18px 0;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      color: var(--heading);
+      margin-bottom: 6px;
+      font-size: 1.02rem;
+    }
+
+    .callout-note {
+      border-left-color: #d97706;
+      background: var(--surface-warn);
+    }
+
+    .def-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin: 12px 0;
+    }
+
+    .algo-block {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin: 16px 0;
+    }
+
+    .algo-header {
+      font-weight: 700;
+      color: var(--heading);
+      margin-bottom: 10px;
+    }
+
+    .algo-block ul,
+    .algo-block ol {
+      margin: 0;
+      padding-left: 22px;
+    }
+
+    .algo-block li {
+      margin-bottom: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      transition: background 0.18s, box-shadow 0.18s;
+    }
+
+    .algo-block li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Code & Math */
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.89em;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .math {
+      font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+      font-style: italic;
+      white-space: nowrap;
+    }
+
+    .math-op,
+    .math-fn,
+    .math-num {
+      font-style: normal;
+    }
+
+    .math-fn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+    }
+
+    sub, sup {
+      font-size: 0.72em;
+      line-height: 0;
+    }
+
+    /* Formula Banner */
+    .formula-banner {
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.06rem;
+      color: var(--heading);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin: 22px 0 12px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 16px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      background: var(--surface);
+    }
+
+    thead th {
+      background: var(--surface-alt);
+      color: var(--heading);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 2px solid var(--border);
+      vertical-align: bottom;
+    }
+
+    tbody td,
+    tbody th {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td,
+    tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    tbody tr {
+      transition: background 0.15s;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-alt);
+    }
+
+    .row-highlight {
+      background: var(--accent-soft) !important;
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    /* Step-Through Controls */
+    .stepper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin: 14px 0 12px;
+    }
+
+    .stepper-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .stepper-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-indicator {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .step-active {
+      background: var(--accent-soft) !important;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    /* Diagrams */
+    .diagram-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 14px 0 18px;
+      overflow-x: auto;
+    }
+
+    .diagram-card svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .svg-label {
+      fill: var(--heading);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 700;
+    }
+
+    .svg-sub {
+      fill: var(--text-muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 600;
+    }
+
+    .svg-box {
+      fill: var(--surface);
+      stroke: var(--border-strong);
+      stroke-width: 1.8;
+    }
+
+    .svg-box-accent {
+      fill: var(--surface-accent);
+      stroke: var(--accent);
+      stroke-width: 2.2;
+    }
+
+    .svg-arrow {
+      stroke: var(--border-strong);
+      stroke-width: 2;
+      fill: none;
+    }
+
+    .svg-arrow-accent {
+      stroke: var(--accent);
+      stroke-width: 2.6;
+      fill: none;
+    }
+
+    /* MGL Compatibility Matrix */
+    .matrix-table th,
+    .matrix-table td {
+      text-align: center;
+      vertical-align: middle;
+      min-width: 72px;
+    }
+
+    .matrix-table thead th:first-child,
+    .matrix-table tbody th {
+      text-align: left;
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    .matrix-cell {
+      cursor: pointer;
+      font-weight: 700;
+      user-select: none;
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+
+    .cell-yes {
+      background: var(--yes-bg);
+      color: var(--yes-text);
+    }
+
+    .cell-no {
+      background: var(--no-bg);
+      color: var(--no-text);
+    }
+
+    .matrix-crosshair {
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+
+    .matrix-selected {
+      box-shadow: inset 0 0 0 3px var(--heading);
+    }
+
+    .matrix-readout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* Ordered MGL Rules */
+    .rules-list {
+      margin: 12px 0 0;
+      padding-left: 24px;
+    }
+
+    .rules-list li {
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      border-radius: 7px;
+      transition: background 0.18s, box-shadow 0.18s;
+    }
+
+    /* Search Highlight */
+    mark.search-hit {
+      background: var(--mark-bg);
+      color: #0f172a;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    [data-theme="dark"] mark.search-hit {
+      color: #fef9c3;
+    }
+
+    mark.search-hit.current-hit {
+      background: var(--mark-active);
+      color: #ffffff;
+      outline: 2px solid var(--mark-active);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .mobile-bar {
+        display: flex;
+      }
+
+      .sidebar {
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main-wrap {
+        margin-left: 0;
+      }
+
+      main {
+        padding: 20px 16px 64px;
+      }
+
+      .doc-header,
+      .study-section {
+        padding: 20px 18px;
+      }
+
+      .doc-header h1 {
+        font-size: 1.55rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Study Guide Navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-kicker">Chapter 21</div>
+        <div class="sidebar-title">Concurrency Control Techniques</div>
+      </div>
+
+      <div class="sidebar-controls">
+        <div class="control-row">
+          <button type="button" class="tool-btn" id="themeToggle" aria-label="Toggle dark mode">Dark Mode</button>
+          <button type="button" class="tool-btn" id="fontDown" aria-label="Decrease font size">A-</button>
+          <button type="button" class="tool-btn" id="fontReset" aria-label="Reset font size">A</button>
+          <button type="button" class="tool-btn" id="fontUp" aria-label="Increase font size">A+</button>
+        </div>
+
+        <div class="search-box">
+          <input type="search" id="searchInput" class="search-input" placeholder="Find in notes..." aria-label="Find in notes" />
+        </div>
+        <div class="search-status">
+          <span id="searchCount"></span>
+          <div class="search-nav-btns">
+            <button type="button" class="tool-btn" id="searchPrev" disabled aria-label="Previous match">&#8593;</button>
+            <button type="button" class="tool-btn" id="searchNext" disabled aria-label="Next match">&#8595;</button>
+            <button type="button" class="tool-btn" id="searchClear" disabled aria-label="Clear search">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-scroll">
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="#core-question">Core Question</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sec-1">1. The 4-Family Overview</a></li>
+          <li class="nav-item">
+            <a class="nav-link" href="#sec-2">2. Locking Techniques &amp; 2PL</a>
+            <ul class="nav-sublist">
+              <li><a class="nav-sublink" href="#sec-2-binary">Binary Locks &amp; Critical Sections</a></li>
+              <li><a class="nav-sublink" href="#sec-2-auto">Automatic Lock Manager Rules</a></li>
+              <li><a class="nav-sublink" href="#sec-2-variations">Variations of 2PL</a></li>
+              <li><a class="nav-sublink" href="#sec-2-schedules">Schedule Classes</a></li>
+              <li><a class="nav-sublink" href="#sec-2-deadlock">Deadlock &amp; Starvation</a></li>
+            </ul>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#sec-3">3. Timestamp Ordering (TO)</a>
+            <ul class="nav-sublist">
+              <li><a class="nav-sublink" href="#sec-3-basic">Basic TO Rules</a></li>
+              <li><a class="nav-sublink" href="#sec-3-strict">Strict TO &amp; Thomas's Write Rule</a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="#sec-4">4. Multiversion (MVTO)</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sec-5">5. Snapshot Isolation (SI &amp; SSI)</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sec-6">6. Optimistic (OCC)</a></li>
+          <li class="nav-item">
+            <a class="nav-link" href="#sec-7">7. Granularity &amp; MGL</a>
+            <ul class="nav-sublist">
+              <li><a class="nav-sublink" href="#sec-7-tradeoffs">Granularity Trade-Offs</a></li>
+              <li><a class="nav-sublink" href="#sec-7-intention">Intention Locks &amp; Matrix</a></li>
+              <li><a class="nav-sublink" href="#sec-7-rules">6 Rules of MGL</a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" href="#sec-8">8. Quick Revision Matrix</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <button type="button" class="tool-btn" id="menuToggle" aria-label="Open navigation">&#9776; Menu</button>
+        <div class="mobile-title">Concurrency Control Techniques</div>
+        <button type="button" class="tool-btn" id="mobileThemeToggle" aria-label="Toggle dark mode">Theme</button>
+      </div>
+
+      <main id="studyContent">
+        <header class="doc-header">
+          <p class="doc-chapter">DATABASE MANAGEMENT SYSTEMS CHAPTER 21</p>
+          <h1>Concurrency Control Techniques</h1>
+          <p class="doc-subtitle">Comprehensive Study Guide: Locking (2PL), Timestamp Ordering, Multiversion (MVCC), and Optimistic Protocols</p>
+
+          <div class="callout" id="core-question">
+            <div class="callout-title">The Core Question Every Protocol Answers</div>
+            <p>When two concurrent transactions conflict on data item <span class="math">X</span> (at least one performs a write), how does the DBMS decide who goes first so that the resulting schedule is equivalent to a valid serial execution?</p>
+          </div>
+        </header>
+
+        <!-- SECTION 1 -->
+        <section class="study-section" id="sec-1">
+          <h2>1. The 4-Family Overview</h2>
+          <p>Every concurrency control protocol in Chapter 21 belongs to one of four architectural families. Each trades off waiting time, abort rate, and storage overhead differently.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocol Family</th>
+                  <th>Core Mechanism</th>
+                  <th>What Determines Serial Order?</th>
+                  <th>Primary Trade-Off</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Two-Phase Locking (2PL)</strong></td>
+                  <td>Acquire <code>read_lock</code> or <code>write lock</code> before accessing <span class="math">X</span>; block and wait if incompatible.</td>
+                  <td><strong>Dynamic at runtime:</strong> Whichever transaction acquires the lock first precedes the waiter.</td>
+                  <td>Deadlocks &amp; Starvation from cyclic wait queues; reduced parallelism.</td>
+                </tr>
+                <tr>
+                  <td><strong>Timestamp Ordering (TO)</strong></td>
+                  <td>Assign each transaction a unique start timestamp <span class="math"><span class="math-fn">TS</span>(T)</span>; compare against <code>read_TS(X)</code> and <code>write_TS(X)</code>.</td>
+                  <td><strong>Static upfront:</strong> Transactions are ordered strictly by arrival time (<span class="math"><span class="math-fn">TS</span>(T<sub>1</sub>) <span class="math-op">&lt;</span> <span class="math-fn">TS</span>(T<sub>2</sub>)</span>).</td>
+                  <td>Zero deadlocks, but older transactions arriving late are aborted and restarted.</td>
+                </tr>
+                <tr>
+                  <td><strong>Multiversion (MVCC/MVTO)</strong></td>
+                  <td>Never overwrite <span class="math">X</span> in place; create a new version <span class="math">X<sub>1</sub></span>, <span class="math">X<sub>2</sub></span> on each write.</td>
+                  <td><strong>Snapshot timeline:</strong> Readers read the newest version with <span class="math"><span class="math-fn">write_TS</span>(X<sub>i</sub>) <span class="math-op">&le;</span> <span class="math-fn">TS</span>(T)</span>.</td>
+                  <td>Extra storage &amp; garbage collection; reads never block or abort, only late writes abort.</td>
+                </tr>
+                <tr>
+                  <td><strong>Optimistic (OCC)</strong></td>
+                  <td>Execute freely in a private local workspace, then validate read/write sets before writing to the DB.</td>
+                  <td><strong>Validation time:</strong> Whichever transaction enters validation first (<span class="math">T<sub>j</sub> <span class="math-op">&rarr;</span> T<sub>i</sub></span>).</td>
+                  <td>Wasted work on abort if validation fails after execution finishes; ideal when conflicts are rare.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 2 -->
+        <section class="study-section" id="sec-2">
+          <h2>2. Locking Techniques &amp; Two-Phase Locking (2PL)</h2>
+
+          <h3 id="sec-2-binary">Binary Locks &amp; Critical Sections</h3>
+          <p>Under lock-based concurrency control, a transaction cannot read or write item <span class="math">X</span> without first acquiring its lock. Even when introducing a binary lock variable <span class="math"><span class="math-fn">LOCK</span>(X) <span class="math-op">&isin; {0, 1}</span></span>, transitions from <span class="math"><span class="math-num">0</span></span> to <span class="math"><span class="math-num">1</span></span> occur exclusively through the <code>lock_item(X)</code> API.</p>
+
+          <div class="def-card">
+            <p><strong>Critical Section Rule:</strong> <code>lock_item(X)</code> and <code>unlock_item(X)</code> execute as indivisible atomic units protected by an internal lock-manager latch so two transactions cannot check and modify <code>LOCK(X)</code> simultaneously.</p>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Why wait is outside <code>lock_item(X)</code>:</strong> If <span class="math"><span class="math-fn">LOCK</span>(X) <span class="math-op">== 1</span></span>, the transaction appends itself to the wait queue for <span class="math">X</span> and immediately exits the critical section before sleeping. Holding the lock-manager latch while asleep would prevent any transaction from calling <code>unlock_item(X)</code>, causing an immediate system freeze.</p>
+          </div>
+
+          <h3 id="sec-2-auto">Automatic Lock Manager Rules (Shared &amp; Exclusive Locks)</h3>
+          <p>In real DBMS implementations, transactions issue only <code>read_item(X)</code> and <code>write_item(X)</code>; the concurrency control subsystem intercepts every access and manages locks behind the scenes:</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Operation Issued by <span class="math">T</span></th>
+                  <th>Current State of <code>LOCK(X)</code></th>
+                  <th>Lock Manager Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>read_item(X)</code><br />(calls <code>read_lock(X)</code>)</td>
+                  <td><code>unlocked</code> or <code>read_locked</code></td>
+                  <td>Grants shared <code>read_lock(X)</code>, adds <span class="math">T</span> to reader list, and executes <code>read_item(X)</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>read_item(X)</code></td>
+                  <td><code>write_locked</code> by another <span class="math">T'</span></td>
+                  <td>Blocks <span class="math">T</span> and places <span class="math">T</span> in the waiting queue for <span class="math">X</span>.</td>
+                </tr>
+                <tr>
+                  <td><code>write_item(X)</code><br />(calls <code>write_lock(X)</code>)</td>
+                  <td><code>unlocked</code></td>
+                  <td>Grants exclusive <code>write_lock(X)</code>, sets holder to <span class="math">T</span>, and executes <code>write_item(X)</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>write_item(X)</code></td>
+                  <td><code>read_locked</code> only by <span class="math">T</span></td>
+                  <td><strong>Lock upgrade:</strong> Promotes <span class="math">T</span>'s lock to <code>write_locked</code> and executes <code>write_item(X)</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>write_item(X)</code></td>
+                  <td><code>read_locked</code> (including any <span class="math">T'</span>) or <code>write_locked</code> by <span class="math">T'</span></td>
+                  <td>Blocks <span class="math">T</span> in the waiting queue until all other readers or the writer unlock <span class="math">X</span>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout callout-note">
+            <p><strong>Locking Overhead Note:</strong> Because every read or write operation must be preceded by a system locking request and lock-table update, locking incurs significant runtime overhead and introduces the risks of deadlock and starvation.</p>
+          </div>
+
+          <h3 id="sec-2-variations">Variations of Two-Phase Locking (Basic, Conservative, Strict, Rigorous)</h3>
+          <p>All 2PL variations enforce a <strong>growing phase</strong> (acquiring/upgrading locks, no unlocks) followed by a <strong>shrinking phase</strong> (releasing locks, no new locks) to guarantee conflict serializability without checking precedence graphs:</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>2PL Variation</th>
+                  <th>Core Locking &amp; Unlocking Rule</th>
+                  <th>Phase Behavior &amp; Guarantees</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Basic 2PL</strong></td>
+                  <td>Acquires locks dynamically as needed; begins releasing locks as soon as the transaction is done acquiring new locks.</td>
+                  <td>Guarantees conflict serializability, but reduces concurrency (early locking / late unlocking) and is not deadlock-free or strict.</td>
+                </tr>
+                <tr>
+                  <td><strong>Conservative 2PL</strong><br />(Static 2PL)</td>
+                  <td>Predeclares <code>read_set</code> and <code>write_set</code> and locks all needed items before execution starts; if any item is unavailable, locks nothing and waits.</td>
+                  <td>Deadlock-free; enters its shrinking phase immediately once execution starts. Impractical when read/write sets cannot be known upfront.</td>
+                </tr>
+                <tr>
+                  <td><strong>Strict 2PL</strong><br />(Most popular)</td>
+                  <td>Holds all exclusive (<code>write_lock</code>) locks until after the transaction commits or aborts (shared locks may be released earlier).</td>
+                  <td>Guarantees strict schedules (prevents dirty reads and uncommitted overwrites), but is not deadlock-free.</td>
+                </tr>
+                <tr>
+                  <td><strong>Rigorous 2PL</strong></td>
+                  <td>Holds all locks (both exclusive and shared) until after the transaction commits or aborts.</td>
+                  <td>Guarantees strict schedules and is easier to implement than Strict 2PL; stays in its expanding phase until it ends. Not deadlock-free.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="sec-2-schedules" class="formula-banner">
+            Strict Schedules &sub; Cascadeless (ACA) Schedules &sub; Recoverable Schedules
+          </div>
+
+          <div class="diagram-card" aria-label="Schedule hierarchy containment diagram">
+            <svg viewBox="0 0 680 185" width="680" height="185" role="img" aria-labelledby="schedDiagramTitle">
+              <title id="schedDiagramTitle">Strict Schedules subset of Cascadeless (ACA) Schedules subset of Recoverable Schedules</title>
+              <rect x="10" y="10" width="660" height="165" rx="14" class="svg-box" />
+              <text x="30" y="35" font-size="14" class="svg-label">Recoverable Schedules</text>
+
+              <rect x="42" y="48" width="596" height="112" rx="12" class="svg-box" />
+              <text x="62" y="73" font-size="14" class="svg-label">Cascadeless (ACA) Schedules</text>
+
+              <rect x="74" y="88" width="532" height="56" rx="10" class="svg-box-accent" />
+              <text x="340" y="121" font-size="15" text-anchor="middle" class="svg-label">Strict Schedules</text>
+            </svg>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Schedule Class</th>
+                  <th>Forbidden Behavior Before <span class="math">T<sub>1</sub></span> Commits/Aborts</th>
+                  <th>Practical Guarantee</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Recoverable</strong></td>
+                  <td><span class="math">T<sub>2</sub></span> commits after reading an uncommitted value written by <span class="math">T<sub>1</sub></span></td>
+                  <td>Never need to roll back an already-committed transaction.</td>
+                </tr>
+                <tr>
+                  <td><strong>Cascadeless (ACA)</strong></td>
+                  <td><span class="math">T<sub>2</sub></span> reads an uncommitted value written by <span class="math">T<sub>1</sub></span>.</td>
+                  <td>Zero cascading rollbacks (transactions never read dirty data).</td>
+                </tr>
+                <tr>
+                  <td><strong>Strict</strong></td>
+                  <td><span class="math">T<sub>2</sub></span> reads OR writes an item modified by uncommitted <span class="math">T<sub>1</sub></span>.</td>
+                  <td>Zero cascading rollbacks + trivial undo via before-images. Enforced by Strict 2PL.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="sec-2-deadlock">Dealing with Deadlock &amp; Starvation (Section 21.1.3)</h3>
+          <p><strong>Deadlock</strong> occurs when each transaction in a set of two or more transactions is waiting in a queue for an item locked by another transaction in the same set (e.g., <span class="math">T<sub>1</sub>'</span> holds <span class="math">Y</span> and waits for <span class="math">X</span> while <span class="math">T<sub>2</sub>'</span> holds <span class="math">X</span> and waits for <span class="math">Y</span>), creating a cycle where none can proceed.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Deadlock Prevention Scheme</th>
+                  <th>Rule When <span class="math">T<sub>i</sub></span> Requests Item Locked by <span class="math">T<sub>j</sub></span></th>
+                  <th>Why No Cycle &amp; Trade-Off</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Conservative 2PL &amp; Item Ordering</strong></td>
+                  <td>Pre-lock all items upfront (or abort/retry if any is unavailable), or acquire locks in a fixed global item order.</td>
+                  <td>Eliminates circular wait, but unrealistic upfront knowledge and severely limits concurrency.</td>
+                </tr>
+                <tr>
+                  <td><strong>Wait-Die</strong><br />(Timestamp-based)</td>
+                  <td>If <span class="math"><span class="math-fn">TS</span>(T<sub>i</sub>) <span class="math-op">&lt;</span> <span class="math-fn">TS</span>(T<sub>j</sub>)</span> (<span class="math">T<sub>i</sub></span> older), <span class="math">T<sub>i</sub></span> waits; else (<span class="math">T<sub>i</sub></span> younger), abort <span class="math">T<sub>i</sub></span> ("dies") and restart with the same timestamp.</td>
+                  <td>Older only waits for younger (no cycle); aborts younger transaction, though sometimes needlessly.</td>
+                </tr>
+                <tr>
+                  <td><strong>Wound-Wait</strong><br />(Timestamp-based)</td>
+                  <td>If <span class="math"><span class="math-fn">TS</span>(T<sub>i</sub>) <span class="math-op">&lt;</span> <span class="math-fn">TS</span>(T<sub>j</sub>)</span> (<span class="math">T<sub>i</sub></span> older), abort <span class="math">T<sub>j</sub></span> ("wounds" younger) and restart with same TS; else (<span class="math">T<sub>i</sub></span> younger), <span class="math">T<sub>i</sub></span> waits.</td>
+                  <td>Younger only waits for older (no cycle); preempts younger transaction, causing fewer restarts than Wait-Die.</td>
+                </tr>
+                <tr>
+                  <td><strong>No Waiting (NW)</strong><br />(No timestamps)</td>
+                  <td>If a lock cannot be obtained immediately, abort <span class="math">T<sub>i</sub></span> immediately and restart after a delay.</td>
+                  <td>No transaction ever waits (zero deadlocks), but causes excessive needless aborts.</td>
+                </tr>
+                <tr>
+                  <td><strong>Cautious Waiting (CW)</strong><br />(No timestamps)</td>
+                  <td>If <span class="math">T<sub>j</sub></span> is not blocked (not waiting for another lock), <span class="math">T<sub>i</sub></span> waits; if <span class="math">T<sub>j</sub></span> is already blocked, abort <span class="math">T<sub>i</sub></span>.</td>
+                  <td>No blocked transaction ever waits on another blocked transaction (blocking times form a strict order <span class="math">b(T<sub>i</sub>) <span class="math-op">&lt;</span> b(T<sub>j</sub>)</span>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Deadlock Detection (Wait-For Graph) &amp; Victim Selection:</strong> Ideal when interference is low (short transactions, light load). The DBMS maintains a directed wait-for graph with edges <span class="math">T<sub>i</sub> <span class="math-op">&rarr;</span> T<sub>j</sub></span> whenever <span class="math">T<sub>i</sub></span> waits on a lock held by <span class="math">T<sub>j</sub></span>, deadlock exists if and only if the graph contains a cycle. When a cycle is found, victim selection aborts a transaction—preferring younger transactions with fewer updates over long-running ones.</p>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Timeouts:</strong> Practical, low-overhead scheme: if a transaction waits longer than a system-defined threshold, the DBMS assumes a potential deadlock and aborts it regardless of whether a cycle actually exists.</p>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Starvation:</strong> Occurs when a transaction is indefinitely delayed while others proceed, either due to unfair lock queues or repeated selection as a deadlock victim. Prevented via FCFS queues, priority aging (increasing priority the longer a transaction waits or the more times it is aborted), or preserving the original timestamp upon restart in Wait-Die and Wound-Wait.</p>
+          </div>
+        </section>
+
+        <!-- SECTION 3 -->
+        <section class="study-section" id="sec-3">
+          <h2>3. Timestamp Ordering (TO) Protocols</h2>
+          <p>In concurrency control, a timestamp <span class="math"><span class="math-fn">TS</span>(T)</span> is a unique, monotonically increasing logical identifier (implemented via a sequence counter or high-resolution clock + sub-tick counter) establishing a strict total order among transactions—distinct from human wall-clock DateTime values.</p>
+          <p>Each data item <span class="math">X</span> tracks two metadata values: <code>read_TS(X)</code> (largest timestamp of any transaction that successfully read <span class="math">X</span>) and <code>write_TS(X)</code> (largest timestamp of any transaction that successfully wrote <span class="math">X</span>).</p>
+
+          <h3 id="sec-3-basic">Basic Timestamp Ordering Rules</h3>
+          <div class="callout">
+            <p><strong>Golden Invariant:</strong> Every pair of conflicting operations must execute in the exact order of their transaction timestamps. If an older transaction arrives after a younger transaction has already performed a conflicting operation on <span class="math">X</span>, the older transaction is aborted and restarted with a new timestamp.</p>
+          </div>
+
+          <div class="algo-block">
+            <div class="algo-header">When <span class="math">T</span> issues <code>read_item(X)</code>:</div>
+            <ul>
+              <li>If <span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> &rarr; Abort &amp; roll back <span class="math">T</span> (a younger transaction already overwrote <span class="math">X</span>).</li>
+              <li>Otherwise &rarr; Execute read and set <span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">=</span> <span class="math-fn">max</span>(<span class="math-fn">read_TS</span>(X), <span class="math-fn">TS</span>(T))</span>. (Note: read-read does not conflict, so <span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> does not cause an abort.)</li>
+            </ul>
+          </div>
+
+          <div class="algo-block">
+            <div class="algo-header">When <span class="math">T</span> issues <code>write_item(X)</code>:</div>
+            <ul>
+              <li>If <span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> or <span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> &rarr; Abort &amp; roll back <span class="math">T</span> (a younger transaction already read or wrote <span class="math">X</span>).</li>
+              <li>Otherwise &rarr; Execute write and set <span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">=</span> <span class="math-fn">TS</span>(T)</span>.</li>
+            </ul>
+          </div>
+
+          <h3 id="sec-3-strict">Strict TO &amp; Thomas's Write Rule</h3>
+          <div class="def-card">
+            <p><strong>Strict TO (No Deadlocks):</strong> To prevent cascading rollbacks, a younger transaction <span class="math">T</span> trying to read or write an uncommitted item modified by older <span class="math">T'</span> waits until <span class="math">T'</span> commits or aborts. Deadlock is impossible because <span class="math">T</span> only ever waits when <span class="math"><span class="math-fn">TS</span>(T) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T')</span> (younger waits for older, never a cycle).</p>
+          </div>
+
+          <div class="algo-block" id="thomasBlock">
+            <div class="algo-header">Thomas's Write Rule (Skipping Obsolete Writes): Modifies the <code>write_item(X)</code> check to increase throughput:</div>
+            <div class="stepper-bar" aria-label="Thomas's Write Rule step-through">
+              <div class="stepper-pills">
+                <button type="button" class="tool-btn active" data-thomas-step="1">1</button>
+                <button type="button" class="tool-btn" data-thomas-step="2">2</button>
+                <button type="button" class="tool-btn" data-thomas-step="3">3</button>
+              </div>
+              <div class="stepper-nav">
+                <span class="step-indicator" id="thomasStatus">1 / 3</span>
+                <button type="button" class="tool-btn" id="thomasPrev" disabled>&larr; Back</button>
+                <button type="button" class="tool-btn" id="thomasNext">Next &rarr;</button>
+              </div>
+            </div>
+            <ol>
+              <li id="thomas-step-1" class="step-active">If <span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> &rarr; Abort &amp; roll back <span class="math">T</span> (a younger reader missed <span class="math">T</span>'s update).</li>
+              <li id="thomas-step-2">If <span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> (and condition 1 is false) &rarr; Ignore <span class="math">T</span>'s write and continue. Because a younger transaction already overwrote <span class="math">X</span> and nobody read <span class="math">X</span> in between, <span class="math">T</span>'s blind write is already obsolete. (Enforces view serializability rather than conflict serializability.)</li>
+              <li id="thomas-step-3">Otherwise &rarr; Execute write and set <span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">=</span> <span class="math-fn">TS</span>(T)</span>.</li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- SECTION 4 -->
+        <section class="study-section" id="sec-4">
+          <h2>4. Multiversion Concurrency Control (MVTO)</h2>
+          <p>Multiversion techniques maintain multiple versions <span class="math">X<sub>1</sub>, X<sub>2</sub>, &hellip;, X<sub>k</sub></span> of item <span class="math">X</span>, each tagged with its own <span class="math"><span class="math-fn">write_TS</span>(X<sub>i</sub>)</span> and <span class="math"><span class="math-fn">read_TS</span>(X<sub>i</sub>)</span>. Storage overhead is minimized via garbage collection of unreferenced versions, reusing recovery undo logs, or leveraging temporal databases that already retain full history.</p>
+
+          <div class="algo-block">
+            <p><strong>Rule for <code>read_item(X)</code> (Always Succeeds):</strong> Find version <span class="math">X<sub>i</sub></span> with the highest <span class="math"><span class="math-fn">write_TS</span>(X<sub>i</sub>) <span class="math-op">&le;</span> <span class="math-fn">TS</span>(T)</span>. Return <span class="math">X<sub>i</sub></span> to <span class="math">T</span> and update <span class="math"><span class="math-fn">read_TS</span>(X<sub>i</sub>) <span class="math-op">=</span> <span class="math-fn">max</span>(<span class="math-fn">read_TS</span>(X<sub>i</sub>), <span class="math-fn">TS</span>(T))</span>. Older readers never abort because their historical snapshot is still preserved.</p>
+          </div>
+
+          <div class="algo-block">
+            <div class="algo-header">Rule for <code>write_item(X)</code> (May Abort): Find version <span class="math">X<sub>i</sub></span> with the highest <span class="math"><span class="math-fn">write_TS</span>(X<sub>i</sub>) <span class="math-op">&le;</span> <span class="math-fn">TS</span>(T)</span>.</div>
+            <ul>
+              <li>If <span class="math"><span class="math-fn">read_TS</span>(X<sub>i</sub>) <span class="math-op">&gt;</span> <span class="math-fn">TS</span>(T)</span> &rarr; Abort &amp; roll back <span class="math">T</span> (a younger transaction already read <span class="math">X<sub>i</sub></span> when it should have seen <span class="math">T</span>'s new version).</li>
+              <li>Otherwise &rarr; Create a new version <span class="math">X<sub>j</sub></span> with <span class="math"><span class="math-fn">write_TS</span>(X<sub>j</sub>) <span class="math-op">=</span> <span class="math-fn">read_TS</span>(X<sub>j</sub>) <span class="math-op">=</span> <span class="math-fn">TS</span>(T)</span>.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- SECTION 5 -->
+        <section class="study-section" id="sec-5">
+          <h2>5. Snapshot Isolation (SI) &amp; Serializable Snapshot Isolation (SSI)</h2>
+          <p>Used widely in commercial and open-source DBMSs (such as Oracle and PostgreSQL), Snapshot Isolation (SI) gives every transaction a consistent snapshot of all committed database values as of the exact moment the transaction started.</p>
+
+          <div class="def-card">
+            <p><strong>How Reads &amp; Writes Work:</strong> Read operations require no read locks—if an item was updated after <span class="math">T</span> started, <span class="math">T</span> follows version pointers into a temporary version store (tempstore) to read the version valid at <span class="math">T</span>'s start timestamp. Write operations, however, still acquire write locks, and unneeded old versions in tempstore are periodically garbage-collected.</p>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Anomalies Prevented vs. Permitted:</strong> Because <span class="math">T</span> never sees uncommitted changes or concurrent insertions/deletions made after its start time, SI completely prevents dirty reads, nonrepeatable reads, and the phantom record problem. However, basic SI does not guarantee full serializability—rare anomalies (such as write skew) can occur unless programmers add explicit application checks.</p>
+          </div>
+
+          <div class="def-card">
+            <p><strong>SI vs. SSI Trade-Off:</strong> Serializable Snapshot Isolation (SSI) (available in PostgreSQL) tracks read/write dependencies on top of SI to detect and abort schedules that would cause anomalies—trading a small amount of runtime performance for guaranteed full serializability.</p>
+          </div>
+        </section>
+
+        <!-- SECTION 6 -->
+        <section class="study-section" id="sec-6">
+          <h2>6. Optimistic Concurrency Control (OCC)</h2>
+          <p>OCC executes every transaction through three phases—<strong>Read</strong> (updates applied only to local private copies), <strong>Validation</strong>, and <strong>Write</strong> (local copies flushed to the database)—recording start and end timestamps for each phase plus the transaction's <code>read_set</code> and <code>write_set</code>.</p>
+          <p>When <span class="math">T<sub>i</sub></span> enters validation, it checks against every transaction <span class="math">T<sub>j</sub></span> that recently committed or started validation earlier, verifying that the serial order <span class="math">T<sub>j</sub> <span class="math-op">&rarr;</span> T<sub>i</sub></span> holds. Conditions are evaluated in order of increasing cost (<span class="math"><span class="math-num">1</span> <span class="math-op">&rarr;</span> <span class="math-num">2</span> <span class="math-op">&rarr;</span> <span class="math-num">3</span></span>); if at least one holds for every <span class="math">T<sub>j</sub></span>, <span class="math">T<sub>i</sub></span> commits, otherwise <span class="math">T<sub>i</sub></span> aborts and restarts:</p>
+
+          <div class="stepper-bar" aria-label="OCC Validation Conditions step-through">
+            <div class="stepper-pills">
+              <button type="button" class="tool-btn active" data-occ-step="1">Condition 1 (No Overlap)</button>
+              <button type="button" class="tool-btn" data-occ-step="2">Condition 2 (Read Overlap)</button>
+              <button type="button" class="tool-btn" data-occ-step="3">Condition 3 (Full Overlap)</button>
+            </div>
+            <div class="stepper-nav">
+              <span class="step-indicator" id="occStatus">1 / 3</span>
+              <button type="button" class="tool-btn" id="occPrev" disabled>&larr; Back</button>
+              <button type="button" class="tool-btn" id="occNext">Next &rarr;</button>
+            </div>
+          </div>
+
+          <div class="diagram-card" aria-label="OCC phase timeline diagram">
+            <svg viewBox="0 0 680 132" width="680" height="132" id="occSvg" role="img" aria-labelledby="occSvgTitle">
+              <title id="occSvgTitle">OCC Validation Conditions Timeline</title>
+              <defs>
+                <marker id="occArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <!-- Row Labels -->
+              <text x="24" y="42" font-size="14" class="svg-label" font-style="italic">T<tspan dy="4" font-size="10">j</tspan></text>
+              <text x="24" y="88" font-size="14" class="svg-label" font-style="italic">T<tspan dy="4" font-size="10">i</tspan></text>
+
+              <!-- Condition 1 Group -->
+              <g id="occ-svg-1">
+                <rect x="64" y="20" width="128" height="30" rx="6" class="svg-box" />
+                <text x="128" y="40" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="196" y="20" width="84" height="30" rx="6" class="svg-box-accent" />
+                <text x="238" y="40" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="284" y="20" width="76" height="30" rx="6" class="svg-box" />
+                <text x="322" y="40" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+
+                <line x1="370" y1="12" x2="370" y2="106" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="5 4" />
+
+                <rect x="380" y="66" width="128" height="30" rx="6" class="svg-box" />
+                <text x="444" y="86" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="512" y="66" width="84" height="30" rx="6" class="svg-box-accent" />
+                <text x="554" y="86" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="600" y="66" width="66" height="30" rx="6" class="svg-box" />
+                <text x="633" y="86" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+              </g>
+
+              <!-- Condition 2 Group -->
+              <g id="occ-svg-2" style="display: none;">
+                <rect x="64" y="20" width="150" height="30" rx="6" class="svg-box" />
+                <text x="139" y="40" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="218" y="20" width="86" height="30" rx="6" class="svg-box-accent" />
+                <text x="261" y="40" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="308" y="20" width="88" height="30" rx="6" class="svg-box" />
+                <text x="352" y="40" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+
+                <line x1="406" y1="12" x2="406" y2="106" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="5 4" />
+
+                <rect x="180" y="66" width="180" height="30" rx="6" class="svg-box" />
+                <text x="270" y="86" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="364" y="66" width="88" height="30" rx="6" class="svg-box-accent" />
+                <text x="408" y="86" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="456" y="66" width="96" height="30" rx="6" class="svg-box" />
+                <text x="504" y="86" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+              </g>
+
+              <!-- Condition 3 Group -->
+              <g id="occ-svg-3" style="display: none;">
+                <rect x="64" y="20" width="184" height="30" rx="6" class="svg-box" />
+                <text x="156" y="40" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="252" y="20" width="92" height="30" rx="6" class="svg-box-accent" />
+                <text x="298" y="40" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="348" y="20" width="132" height="30" rx="6" class="svg-box" />
+                <text x="414" y="40" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+
+                <line x1="250" y1="12" x2="250" y2="106" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="5 4" />
+
+                <rect x="148" y="66" width="192" height="30" rx="6" class="svg-box" />
+                <text x="244" y="86" font-size="12" text-anchor="middle" class="svg-label">Read</text>
+                <rect x="344" y="66" width="92" height="30" rx="6" class="svg-box-accent" />
+                <text x="390" y="86" font-size="12" text-anchor="middle" class="svg-label">Validation</text>
+                <rect x="440" y="66" width="126" height="30" rx="6" class="svg-box" />
+                <text x="503" y="86" font-size="12" text-anchor="middle" class="svg-label">Write</text>
+              </g>
+
+              <!-- Time Axis -->
+              <g style="color: var(--border-strong);">
+                <line x1="64" y1="116" x2="656" y2="116" stroke="currentColor" stroke-width="1.8" marker-end="url(#occArrow)" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Condition</th>
+                  <th>Formal Requirement</th>
+                  <th>Why Serial Order <span class="math">T<sub>j</sub> <span class="math-op">&rarr;</span> T<sub>i</sub></span> Is Safe</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="occ-row-1" class="row-highlight">
+                  <td><strong>Condition 1</strong><br />(No Overlap)</td>
+                  <td><span class="math">T<sub>j</sub></span> completes its Write phase before <span class="math">T<sub>i</sub></span> starts its Read phase.</td>
+                  <td>Completely serial execution; <span class="math">T<sub>i</sub></span> started after <span class="math">T<sub>j</sub></span> finished writing.</td>
+                </tr>
+                <tr id="occ-row-2">
+                  <td><strong>Condition 2</strong><br />(Read Overlap)</td>
+                  <td><span class="math">T<sub>i</sub></span> starts its Write phase after <span class="math">T<sub>j</sub></span> completes its Write phase, AND <span class="math"><span class="math-fn">read_set</span>(T<sub>i</sub>) <span class="math-op">&cap;</span> <span class="math-fn">write_set</span>(T<sub>j</sub>) <span class="math-op">= &empty;</span></span>.</td>
+                  <td><span class="math">T<sub>i</sub></span> never read anything <span class="math">T<sub>j</sub></span> modified, and <span class="math">T<sub>i</sub></span> writes strictly after <span class="math">T<sub>j</sub></span> finishes writing.</td>
+                </tr>
+                <tr id="occ-row-3">
+                  <td><strong>Condition 3</strong><br />(Full Overlap)</td>
+                  <td><span class="math"><span class="math-fn">read_set</span>(T<sub>i</sub>) <span class="math-op">&cap;</span> <span class="math-fn">write_set</span>(T<sub>j</sub>) <span class="math-op">= &empty;</span></span> AND <span class="math"><span class="math-fn">write_set</span>(T<sub>i</sub>) <span class="math-op">&cap;</span> <span class="math-fn">write_set</span>(T<sub>j</sub>) <span class="math-op">= &empty;</span></span>, AND <span class="math">T<sub>j</sub></span> completes its Read phase before <span class="math">T<sub>i</sub></span> completes its Read phase.</td>
+                  <td><span class="math">T<sub>j</sub></span> finishes reading before <span class="math">T<sub>i</sub></span> can start writing, and their write sets do not collide.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 7 -->
+        <section class="study-section" id="sec-7">
+          <h2>7. Granularity of Data Items &amp; Multiple Granularity Locking (MGL)</h2>
+          <p>Database data items can be chosen at different sizes (granularity)—from fine to coarse: a single field value, a database record, a disk block, an entire file, or the whole database.</p>
+
+          <h3 id="sec-7-tradeoffs">Granularity Trade-Offs</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Granularity Size</th>
+                  <th>Advantage</th>
+                  <th>Drawback</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Coarse</strong><br />(Disk block, File, DB)</td>
+                  <td>Low locking overhead; fewer locks in the lock table and fewer lock/unlock calls for bulk scans.</td>
+                  <td>Low concurrency; locking a whole block/file blocks other transactions needing unrelated records inside it.</td>
+                </tr>
+                <tr>
+                  <td><strong>Fine</strong><br />(Record, Field value)</td>
+                  <td>High concurrency; transactions accessing different records in the same block never block each other.</td>
+                  <td>High lock-manager overhead and memory usage (more active locks or <code>read_TS</code>/<code>write_TS</code> metadata).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="sec-7-intention">Intention Locks &amp; Compatibility Matrix</h3>
+          <p>To dynamically support both short record-level transactions and bulk file-level transactions in a hierarchy (DB &rarr; File &rarr; Page &rarr; Record), Multiple Granularity Locking (MGL) introduces three intention locks so the lock manager never has to scan all descendants of a node to check for conflicts:</p>
+
+          <div class="diagram-card" aria-label="Multiple granularity hierarchy diagram">
+            <svg viewBox="0 0 680 100" width="680" height="100" id="mglSvg" role="img" aria-labelledby="mglSvgTitle">
+              <title id="mglSvgTitle">Hierarchy: DB to File to Page to Record</title>
+              <defs>
+                <marker id="mglArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <g id="mgl-node-db">
+                <rect x="26" y="24" width="110" height="44" rx="10" class="svg-box" />
+                <text x="81" y="51" font-size="15" text-anchor="middle" class="svg-label">DB</text>
+              </g>
+
+              <g id="mgl-arrow-1" style="color: var(--border-strong);">
+                <line x1="138" y1="46" x2="196" y2="46" stroke="currentColor" stroke-width="2.2" marker-end="url(#mglArrow)" />
+              </g>
+
+              <g id="mgl-node-file">
+                <rect x="202" y="24" width="110" height="44" rx="10" class="svg-box" />
+                <text x="257" y="51" font-size="15" text-anchor="middle" class="svg-label">File</text>
+              </g>
+
+              <g id="mgl-arrow-2" style="color: var(--border-strong);">
+                <line x1="314" y1="46" x2="372" y2="46" stroke="currentColor" stroke-width="2.2" marker-end="url(#mglArrow)" />
+              </g>
+
+              <g id="mgl-node-page">
+                <rect x="378" y="24" width="110" height="44" rx="10" class="svg-box" />
+                <text x="433" y="51" font-size="15" text-anchor="middle" class="svg-label">Page</text>
+              </g>
+
+              <g id="mgl-arrow-3" style="color: var(--border-strong);">
+                <line x1="490" y1="46" x2="548" y2="46" stroke="currentColor" stroke-width="2.2" marker-end="url(#mglArrow)" />
+              </g>
+
+              <g id="mgl-node-record">
+                <rect x="554" y="24" width="110" height="44" rx="10" class="svg-box" />
+                <text x="609" y="51" font-size="15" text-anchor="middle" class="svg-label">Record</text>
+              </g>
+
+              <text id="mglSvgHint" x="340" y="90" font-size="12" text-anchor="middle" class="svg-sub"></text>
+            </svg>
+          </div>
+
+          <div class="def-card">
+            <p><strong>Intention-Shared (<code>IS</code>):</strong> Indicates that shared (<code>S</code>) locks will be requested on some descendant node(s).</p>
+          </div>
+          <div class="def-card">
+            <p><strong>Intention-Exclusive (<code>IX</code>):</strong> Indicates that exclusive (<code>X</code>) locks will be requested on some descendant node(s).</p>
+          </div>
+          <div class="def-card">
+            <p><strong>Shared-Intention-Exclusive (<code>SIX</code>):</strong> Current node is locked in <code>S</code> mode (read the whole subtree), and <code>X</code> locks will be requested on specific descendant node(s) to update them.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table class="matrix-table" id="mglMatrix">
+              <thead>
+                <tr>
+                  <th>Requested \ Held</th>
+                  <th data-col="IS">IS</th>
+                  <th data-col="IX">IX</th>
+                  <th data-col="S">S</th>
+                  <th data-col="SIX">SIX</th>
+                  <th data-col="X">X</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row" data-row="IS">IS</th>
+                  <td class="matrix-cell cell-yes" data-row="IS" data-col="IS">Yes</td>
+                  <td class="matrix-cell cell-yes" data-row="IS" data-col="IX">Yes</td>
+                  <td class="matrix-cell cell-yes" data-row="IS" data-col="S">Yes</td>
+                  <td class="matrix-cell cell-yes" data-row="IS" data-col="SIX">Yes</td>
+                  <td class="matrix-cell cell-no" data-row="IS" data-col="X">No</td>
+                </tr>
+                <tr>
+                  <th scope="row" data-row="IX">IX</th>
+                  <td class="matrix-cell cell-yes" data-row="IX" data-col="IS">Yes</td>
+                  <td class="matrix-cell cell-yes" data-row="IX" data-col="IX">Yes</td>
+                  <td class="matrix-cell cell-no" data-row="IX" data-col="S">No</td>
+                  <td class="matrix-cell cell-no" data-row="IX" data-col="SIX">No</td>
+                  <td class="matrix-cell cell-no" data-row="IX" data-col="X">No</td>
+                </tr>
+                <tr>
+                  <th scope="row" data-row="S">S</th>
+                  <td class="matrix-cell cell-yes" data-row="S" data-col="IS">Yes</td>
+                  <td class="matrix-cell cell-no" data-row="S" data-col="IX">No</td>
+                  <td class="matrix-cell cell-yes" data-row="S" data-col="S">Yes</td>
+                  <td class="matrix-cell cell-no" data-row="S" data-col="SIX">No</td>
+                  <td class="matrix-cell cell-no" data-row="S" data-col="X">No</td>
+                </tr>
+                <tr>
+                  <th scope="row" data-row="SIX">SIX</th>
+                  <td class="matrix-cell cell-yes" data-row="SIX" data-col="IS">Yes</td>
+                  <td class="matrix-cell cell-no" data-row="SIX" data-col="IX">No</td>
+                  <td class="matrix-cell cell-no" data-row="SIX" data-col="S">No</td>
+                  <td class="matrix-cell cell-no" data-row="SIX" data-col="SIX">No</td>
+                  <td class="matrix-cell cell-no" data-row="SIX" data-col="X">No</td>
+                </tr>
+                <tr>
+                  <th scope="row" data-row="X">X</th>
+                  <td class="matrix-cell cell-no" data-row="X" data-col="IS">No</td>
+                  <td class="matrix-cell cell-no" data-row="X" data-col="IX">No</td>
+                  <td class="matrix-cell cell-no" data-row="X" data-col="S">No</td>
+                  <td class="matrix-cell cell-no" data-row="X" data-col="SIX">No</td>
+                  <td class="matrix-cell cell-no" data-row="X" data-col="X">No</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="matrix-readout">
+            <span id="matrixStatus">Click any cell to highlight Requested / Held pair.</span>
+            <button type="button" class="tool-btn" id="matrixClear">Reset</button>
+          </div>
+
+          <h3 id="sec-7-rules">The 6 Rules of the MGL Protocol</h3>
+          <div class="stepper-bar" aria-label="MGL Protocol Rules step-through">
+            <div class="stepper-pills">
+              <button type="button" class="tool-btn active" data-mgl-step="1">1</button>
+              <button type="button" class="tool-btn" data-mgl-step="2">2</button>
+              <button type="button" class="tool-btn" data-mgl-step="3">3</button>
+              <button type="button" class="tool-btn" data-mgl-step="4">4</button>
+              <button type="button" class="tool-btn" data-mgl-step="5">5</button>
+              <button type="button" class="tool-btn" data-mgl-step="6">6</button>
+            </div>
+            <div class="stepper-nav">
+              <span class="step-indicator" id="mglStatus">1 / 6</span>
+              <button type="button" class="tool-btn" id="mglPrev" disabled>&larr; Back</button>
+              <button type="button" class="tool-btn" id="mglNext">Next &rarr;</button>
+            </div>
+          </div>
+
+          <ol class="rules-list">
+            <li id="mgl-rule-1" class="step-active"><strong>Compatibility:</strong> Lock requests must obey the compatibility matrix above.</li>
+            <li id="mgl-rule-2"><strong>Root First:</strong> The root of the hierarchy (DB) must be locked first, in any mode.</li>
+            <li id="mgl-rule-3"><strong>Acquiring <code>S</code> or <code>IS</code>:</strong> Transaction <span class="math">T</span> can lock node <span class="math">N</span> in <code>S</code> or <code>IS</code> mode only if <span class="math">T</span> already holds <code>IS</code> or <code>IX</code> on <span class="math">N</span>'s parent.</li>
+            <li id="mgl-rule-4"><strong>Acquiring <code>X</code>, <code>IX</code>, or <code>SIX</code>:</strong> Transaction <span class="math">T</span> can lock node <span class="math">N</span> in <code>X</code>, <code>IX</code>, or <code>SIX</code> mode only if <span class="math">T</span> already holds <code>IX</code> or <code>SIX</code> on <span class="math">N</span>'s parent.</li>
+            <li id="mgl-rule-5"><strong>2PL Growing Rule:</strong> <span class="math">T</span> can lock a node only if it has not yet unlocked any node.</li>
+            <li id="mgl-rule-6"><strong>Bottom-Up Unlocking:</strong> <span class="math">T</span> can unlock node <span class="math">N</span> only if none of <span class="math">N</span>'s children are currently locked by <span class="math">T</span> (locks go top-down; unlocks go bottom-up).</li>
+          </ol>
+        </section>
+
+        <!-- SECTION 8 -->
+        <section class="study-section" id="sec-8">
+          <h2>8. Quick Revision Matrix: Single Conflict Trace</h2>
+          <div class="callout">
+            <p><strong>Scenario:</strong> Older transaction <span class="math">T<sub>1</sub> (<span class="math-fn">TS</span> <span class="math-op">= 10</span>)</span> attempts to write <span class="math">X</span> after younger transaction <span class="math">T<sub>2</sub> (<span class="math-fn">TS</span> <span class="math-op">= 20</span>)</span> has already accessed <span class="math">X</span>.</p>
+          </div>
+
+          <div class="stepper-bar" aria-label="Single Conflict Trace step-through">
+            <div class="stepper-pills">
+              <button type="button" class="tool-btn active" data-trace-step="1">Strict 2PL</button>
+              <button type="button" class="tool-btn" data-trace-step="2">Basic TO</button>
+              <button type="button" class="tool-btn" data-trace-step="3">Thomas's Write Rule</button>
+              <button type="button" class="tool-btn" data-trace-step="4">Multiversion TO</button>
+              <button type="button" class="tool-btn" data-trace-step="5">Optimistic (OCC)</button>
+            </div>
+            <div class="stepper-nav">
+              <span class="step-indicator" id="traceStatus">1 / 5</span>
+              <button type="button" class="tool-btn" id="tracePrev" disabled>&larr; Back</button>
+              <button type="button" class="tool-btn" id="traceNext">Next &rarr;</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocol</th>
+                  <th>If <span class="math">T<sub>2</sub></span> Only Wrote <span class="math">X</span></th>
+                  <th><span class="math">T<sub>2</sub></span> Read <span class="math">X</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="trace-row-1" class="row-highlight">
+                  <td><strong>Strict 2PL</strong></td>
+                  <td><span class="math">T<sub>1</sub></span> blocks in queue until <span class="math">T<sub>2</sub></span> commits/aborts (deadlocks if <span class="math">T<sub>2</sub></span> waits on <span class="math">T<sub>1</sub></span>).</td>
+                  <td><span class="math">T<sub>1</sub></span> blocks in queue until <span class="math">T<sub>2</sub></span> unlocks <span class="math">X</span> (upgrade/write wait).</td>
+                </tr>
+                <tr id="trace-row-2">
+                  <td><strong>Basic TO</strong></td>
+                  <td>Abort <span class="math">T<sub>1</sub></span> (<span class="math"><span class="math-fn">write_TS</span>(X) <span class="math-op">= 20 &gt; 10</span></span>).</td>
+                  <td>Abort <span class="math">T<sub>1</sub></span> (<span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">= 20 &gt; 10</span></span>).</td>
+                </tr>
+                <tr id="trace-row-3">
+                  <td><strong>Thomas's Write Rule</strong></td>
+                  <td>Ignore <span class="math">T<sub>1</sub></span> write and let <span class="math">T<sub>1</sub></span> continue.</td>
+                  <td>Abort <span class="math">T<sub>1</sub></span> (<span class="math"><span class="math-fn">read_TS</span>(X) <span class="math-op">= 20 &gt; 10</span></span>).</td>
+                </tr>
+                <tr id="trace-row-4">
+                  <td><strong>Multiversion TO</strong></td>
+                  <td>Succeeds: Creates version <span class="math">X<sub>10</sub></span> ordered before <span class="math">X<sub>20</sub></span></td>
+                  <td>Abort <span class="math">T<sub>1</sub></span> (<span class="math"><span class="math-fn">read_TS</span>(X<sub>0</sub>) <span class="math-op">= 20 &gt; 10</span></span>).</td>
+                </tr>
+                <tr id="trace-row-5">
+                  <td><strong>Optimistic (OCC)</strong></td>
+                  <td>Both execute locally; whichever validates second checks set overlap and aborts if violated.</td>
+                  <td>Both execute locally; whichever validates second fails validation if <span class="math">X</span> overlaps.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+
+      /* ===== Theme Toggle ===== */
+      const themeToggle = document.getElementById("themeToggle");
+      const mobileThemeToggle = document.getElementById("mobileThemeToggle");
+
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          root.setAttribute("data-theme", "dark");
+          themeToggle.textContent = "Light Mode";
+        } else {
+          root.removeAttribute("data-theme");
+          themeToggle.textContent = "Dark Mode";
+        }
+        try { localStorage.setItem("cc-guide-theme", theme); } catch (_) {}
+      }
+
+      try {
+        const savedTheme = localStorage.getItem("cc-guide-theme");
+        if (savedTheme === "dark") applyTheme("dark");
+      } catch (_) {}
+
+      function toggleTheme() {
+        const isDark = root.getAttribute("data-theme") === "dark";
+        applyTheme(isDark ? "light" : "dark");
+      }
+
+      themeToggle.addEventListener("click", toggleTheme);
+      mobileThemeToggle.addEventListener("click", toggleTheme);
+
+      /* ===== Font Size Controls ===== */
+      let fontSize = 16;
+      const fontDown = document.getElementById("fontDown");
+      const fontReset = document.getElementById("fontReset");
+      const fontUp = document.getElementById("fontUp");
+
+      function setFontSize(size) {
+        fontSize = Math.max(13, Math.min(21, size));
+        root.style.setProperty("--content-font-size", fontSize + "px");
+      }
+
+      fontDown.addEventListener("click", () => setFontSize(fontSize - 1));
+      fontReset.addEventListener("click", () => setFontSize(16));
+      fontUp.addEventListener("click", () => setFontSize(fontSize + 1));
+
+      /* ===== Mobile Sidebar Drawer ===== */
+      const sidebar = document.getElementById("sidebar");
+      const backdrop = document.getElementById("backdrop");
+      const menuToggle = document.getElementById("menuToggle");
+
+      function closeSidebar() {
+        sidebar.classList.remove("open");
+        backdrop.classList.remove("open");
+      }
+
+      menuToggle.addEventListener("click", () => {
+        sidebar.classList.toggle("open");
+        backdrop.classList.toggle("open");
+      });
+      backdrop.addEventListener("click", closeSidebar);
+
+      sidebar.querySelectorAll("a[href^='#']").forEach((link) => {
+        link.addEventListener("click", closeSidebar);
+      });
+
+      /* ===== Scroll Progress & Active Section Highlight ===== */
+      const progressFill = document.getElementById("progressFill");
+      const navLinks = Array.from(sidebar.querySelectorAll("a[href^='#']"));
+      const targets = navLinks
+        .map((a) => document.getElementById(a.getAttribute("href").slice(1)))
+        .filter(Boolean);
+
+      function updateScrollUI() {
+        const scrollTop = window.scrollY;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        progressFill.style.width = Math.min(100, (scrollTop / maxScroll) * 100) + "%";
+
+        let activeId = targets[0] ? targets[0].id : "";
+        for (const el of targets) {
+          if (el.getBoundingClientRect().top <= 110) {
+            activeId = el.id;
+          }
+        }
+        navLinks.forEach((a) => {
+          a.classList.toggle("active", a.getAttribute("href") === "#" + activeId);
+        });
+      }
+
+      window.addEventListener("scroll", updateScrollUI, { passive: true });
+      updateScrollUI();
+
+      /* ===== In-Page Search & Highlight ===== */
+      const studyContent = document.getElementById("studyContent");
+      const searchInput = document.getElementById("searchInput");
+      const searchCount = document.getElementById("searchCount");
+      const searchPrev = document.getElementById("searchPrev");
+      const searchNext = document.getElementById("searchNext");
+      const searchClear = document.getElementById("searchClear");
+      let hits = [];
+      let currentHitIndex = -1;
+
+      function clearHighlights() {
+        const marks = studyContent.querySelectorAll("mark.search-hit");
+        marks.forEach((mark) => {
+          const parent = mark.parentNode;
+          parent.replaceChild(document.createTextNode(mark.textContent), mark);
+          parent.normalize();
+        });
+        hits = [];
+        currentHitIndex = -1;
+        searchCount.textContent = "";
+        searchPrev.disabled = true;
+        searchNext.disabled = true;
+        searchClear.disabled = searchInput.value.trim() === "";
+      }
+
+      function focusHit(index) {
+        if (!hits.length) return;
+        hits.forEach((h) => h.classList.remove("current-hit"));
+        currentHitIndex = (index + hits.length) % hits.length;
+        const current = hits[currentHitIndex];
+        current.classList.add("current-hit");
+        current.scrollIntoView({ behavior: "smooth", block: "center" });
+        searchCount.textContent = (currentHitIndex + 1) + " / " + hits.length;
+      }
+
+      function runSearch() {
+        clearHighlights();
+        const query = searchInput.value.trim();
+        searchClear.disabled = query === "";
+        if (query.length < 2) return;
+
+        const lowerQuery = query.toLowerCase();
+        const walker = document.createTreeWalker(studyContent, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent) return NodeFilter.FILTER_REJECT;
+            if (parent.closest("svg, button, .stepper-bar, .matrix-readout")) return NodeFilter.FILTER_REJECT;
+            return node.nodeValue.toLowerCase().includes(lowerQuery)
+              ? NodeFilter.FILTER_ACCEPT
+              : NodeFilter.FILTER_REJECT;
+          }
+        });
+
+        const textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+        textNodes.forEach((node) => {
+          const text = node.nodeValue;
+          const lowerText = text.toLowerCase();
+          const frag = document.createDocumentFragment();
+          let lastIdx = 0;
+          let idx = lowerText.indexOf(lowerQuery, lastIdx);
+          while (idx !== -1) {
+            if (idx > lastIdx) {
+              frag.appendChild(document.createTextNode(text.slice(lastIdx, idx)));
+            }
+            const mark = document.createElement("mark");
+            mark.className = "search-hit";
+            mark.textContent = text.slice(idx, idx + query.length);
+            frag.appendChild(mark);
+            hits.push(mark);
+            lastIdx = idx + query.length;
+            idx = lowerText.indexOf(lowerQuery, lastIdx);
+          }
+          if (lastIdx < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+          }
+          node.parentNode.replaceChild(frag, node);
+        });
+
+        if (hits.length > 0) {
+          searchPrev.disabled = false;
+          searchNext.disabled = false;
+          focusHit(0);
+        } else {
+          searchCount.textContent = "0 matches";
+        }
+      }
+
+      searchInput.addEventListener("input", runSearch);
+      searchNext.addEventListener("click", () => focusHit(currentHitIndex + 1));
+      searchPrev.addEventListener("click", () => focusHit(currentHitIndex - 1));
+      searchClear.addEventListener("click", () => {
+        searchInput.value = "";
+        clearHighlights();
+        searchInput.focus();
+      });
+
+      /* ===== Helper for Generic Steppers ===== */
+      function createStepper(config) {
+        let current = 1;
+        const { total, pillAttr, prevBtn, nextBtn, statusEl, onStep } = config;
+        const pills = Array.from(document.querySelectorAll("[" + pillAttr + "]"));
+
+        function update(step) {
+          current = Math.max(1, Math.min(total, step));
+          statusEl.textContent = current + " / " + total;
+          prevBtn.disabled = current === 1;
+          nextBtn.disabled = current === total;
+          pills.forEach((p) => {
+            const val = Number(p.getAttribute(pillAttr));
+            p.classList.toggle("active", val === current);
+          });
+          onStep(current);
+        }
+
+        pills.forEach((p) => {
+          p.addEventListener("click", () => update(Number(p.getAttribute(pillAttr))));
+        });
+        prevBtn.addEventListener("click", () => update(current - 1));
+        nextBtn.addEventListener("click", () => update(current + 1));
+        update(1);
+      }
+
+      /* ===== Step-Through 1: Thomas's Write Rule ===== */
+      createStepper({
+        total: 3,
+        pillAttr: "data-thomas-step",
+        prevBtn: document.getElementById("thomasPrev"),
+        nextBtn: document.getElementById("thomasNext"),
+        statusEl: document.getElementById("thomasStatus"),
+        onStep(step) {
+          for (let i = 1; i <= 3; i++) {
+            document.getElementById("thomas-step-" + i).classList.toggle("step-active", i === step);
+          }
+        }
+      });
+
+      /* ===== Step-Through 2: OCC Validation Conditions ===== */
+      createStepper({
+        total: 3,
+        pillAttr: "data-occ-step",
+        prevBtn: document.getElementById("occPrev"),
+        nextBtn: document.getElementById("occNext"),
+        statusEl: document.getElementById("occStatus"),
+        onStep(step) {
+          for (let i = 1; i <= 3; i++) {
+            document.getElementById("occ-row-" + i).classList.toggle("row-highlight", i === step);
+            document.getElementById("occ-svg-" + i).style.display = i === step ? "" : "none";
+          }
+        }
+      });
+
+      /* ===== Interactive MGL Compatibility Matrix ===== */
+      const mglMatrix = document.getElementById("mglMatrix");
+      const matrixStatus = document.getElementById("matrixStatus");
+      const matrixClear = document.getElementById("matrixClear");
+      const matrixCells = Array.from(mglMatrix.querySelectorAll("td.matrix-cell"));
+
+      function clearMatrixSelection() {
+        mglMatrix.querySelectorAll(".matrix-crosshair, .matrix-selected").forEach((el) => {
+          el.classList.remove("matrix-crosshair", "matrix-selected");
+        });
+        matrixStatus.textContent = "Click any cell to highlight Requested / Held pair.";
+      }
+
+      matrixCells.forEach((cell) => {
+        cell.addEventListener("click", () => {
+          clearMatrixSelection();
+          const row = cell.getAttribute("data-row");
+          const col = cell.getAttribute("data-col");
+          mglMatrix.querySelectorAll('[data-row="' + row + '"]').forEach((el) => el.classList.add("matrix-crosshair"));
+          mglMatrix.querySelectorAll('[data-col="' + col + '"]').forEach((el) => el.classList.add("matrix-crosshair"));
+          cell.classList.add("matrix-selected");
+          matrixStatus.textContent = "Requested: " + row + " | Held: " + col + " → " + cell.textContent;
+        });
+      });
+      matrixClear.addEventListener("click", clearMatrixSelection);
+
+      /* ===== Step-Through 3: MGL 6 Rules + Hierarchy Sync ===== */
+      const mglNodes = {
+        db: document.querySelector("#mgl-node-db rect"),
+        file: document.querySelector("#mgl-node-file rect"),
+        page: document.querySelector("#mgl-node-page rect"),
+        record: document.querySelector("#mgl-node-record rect")
+      };
+      const mglArrows = [
+        document.getElementById("mgl-arrow-1"),
+        document.getElementById("mgl-arrow-2"),
+        document.getElementById("mgl-arrow-3")
+      ];
+      const mglSvgHint = document.getElementById("mglSvgHint");
+
+      createStepper({
+        total: 6,
+        pillAttr: "data-mgl-step",
+        prevBtn: document.getElementById("mglPrev"),
+        nextBtn: document.getElementById("mglNext"),
+        statusEl: document.getElementById("mglStatus"),
+        onStep(step) {
+          for (let i = 1; i <= 6; i++) {
+            document.getElementById("mgl-rule-" + i).classList.toggle("step-active", i === step);
+          }
+
+          Object.values(mglNodes).forEach((rect) => rect.setAttribute("class", "svg-box"));
+          mglArrows.forEach((a) => { a.style.color = "var(--border-strong)"; });
+          mglSvgHint.textContent = "";
+
+          if (step === 2) {
+            mglNodes.db.setAttribute("class", "svg-box-accent");
+            mglSvgHint.textContent = "Root First: DB";
+          } else if (step === 3 || step === 4) {
+            mglNodes.db.setAttribute("class", "svg-box-accent");
+            mglNodes.file.setAttribute("class", "svg-box-accent");
+            mglArrows[0].style.color = "var(--accent)";
+          } else if (step === 5) {
+            Object.values(mglNodes).forEach((rect) => rect.setAttribute("class", "svg-box-accent"));
+            mglArrows.forEach((a) => { a.style.color = "var(--accent)"; });
+            mglSvgHint.textContent = "locks go top-down";
+          } else if (step === 6) {
+            mglNodes.record.setAttribute("class", "svg-box-accent");
+            mglNodes.page.setAttribute("class", "svg-box-accent");
+            mglArrows[2].style.color = "var(--accent)";
+            mglSvgHint.textContent = "unlocks go bottom-up";
+          }
+        }
+      });
+
+      /* ===== Step-Through 4: Quick Revision Matrix ===== */
+      createStepper({
+        total: 5,
+        pillAttr: "data-trace-step",
+        prevBtn: document.getElementById("tracePrev"),
+        nextBtn: document.getElementById("traceNext"),
+        statusEl: document.getElementById("traceStatus"),
+        onStep(step) {
+          for (let i = 1; i <= 5; i++) {
+            document.getElementById("trace-row-" + i).classList.toggle("row-highlight", i === step);
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Database Recovery Techniques — Interactive Study Notes</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --ink: #1e293b;
+    --ink-strong: #0f172a;
+    --muted: #475569;
+    --border: #dbe3ee;
+    --border-strong: #94a3b8;
+    --primary: #1d4ed8;
+    --primary-dark: #1e40af;
+    --primary-bg: #eff6ff;
+    --primary-border: #bfdbfe;
+    --teal: #0f766e;
+    --teal-bg: #f0fdfa;
+    --teal-border: #99f6e4;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-border: #fecaca;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --green-border: #bbf7d0;
+    --sidebar-w: 272px;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15.5px;
+    line-height: 1.65;
+  }
+
+  /* Reading progress bar */
+  #progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--primary), var(--teal));
+    z-index: 1000;
+    transition: width 0.1s linear;
+  }
+
+  /* Mobile header */
+  .mobile-bar {
+    display: none;
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mobile-bar .brand {
+    font-weight: 700;
+    color: var(--ink-strong);
+    font-size: 15px;
+  }
+  .menu-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface-alt);
+    color: var(--ink-strong);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* App layout */
+  .layout {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  aside.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 800;
+    overflow-y: auto;
+  }
+
+  .sidebar-header {
+    padding: 20px 18px 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-header .kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--primary);
+  }
+  .sidebar-header h1 {
+    margin: 4px 0 2px 0;
+    font-size: 17px;
+    line-height: 1.25;
+    color: var(--ink-strong);
+  }
+  .sidebar-header p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  nav.side-nav {
+    padding: 12px 10px 24px 10px;
+    flex: 1;
+  }
+  nav.side-nav a {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 2px;
+    border-radius: 7px;
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 13.2px;
+    line-height: 1.35;
+    transition: background 0.15s, color 0.15s;
+  }
+  nav.side-nav a .num {
+    font-weight: 700;
+    font-size: 11.5px;
+    min-width: 18px;
+    color: var(--border-strong);
+  }
+  nav.side-nav a:hover {
+    background: var(--surface-alt);
+    color: var(--ink-strong);
+  }
+  nav.side-nav a.active {
+    background: var(--primary-bg);
+    color: var(--primary-dark);
+    font-weight: 600;
+  }
+  nav.side-nav a.active .num {
+    color: var(--primary);
+  }
+  .nav-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 10px 8px;
+  }
+
+  /* Main content */
+  main.content {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    padding: 28px 36px 72px 36px;
+    max-width: calc(var(--sidebar-w) + 980px);
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 28px 32px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+  .hero .eyebrow {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: #93c5fd;
+    margin-bottom: 6px;
+  }
+  .hero h1 {
+    margin: 0 0 8px 0;
+    font-size: 28px;
+    line-height: 1.2;
+  }
+  .hero p {
+    margin: 0;
+    color: #dbeafe;
+    font-size: 15px;
+    max-width: 720px;
+  }
+
+  section.chapter {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+    scroll-margin-top: 20px;
+  }
+
+  .sec-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .sec-header h2 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--ink-strong);
+  }
+  .slide-pill {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary-dark);
+    background: var(--primary-bg);
+    border: 1px solid var(--primary-border);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+
+  h3 {
+    margin: 22px 0 8px 0;
+    font-size: 16.5px;
+    color: #1e3a8a;
+  }
+
+  p { margin: 0 0 12px 0; }
+  ul, ol { margin: 6px 0 14px 0; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.89em;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--ink-strong);
+  }
+
+  /* Callout boxes */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 14px 0 16px 0;
+  }
+  .callout-title {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .callout.def {
+    background: var(--primary-bg);
+    border: 1px solid var(--primary-border);
+    border-left: 4px solid var(--primary);
+  }
+  .callout.def .callout-title { color: var(--primary-dark); }
+
+  .callout.alg {
+    background: var(--teal-bg);
+    border: 1px solid var(--teal-border);
+    border-left: 4px solid var(--teal);
+  }
+  .callout.alg .callout-title { color: #115e59; }
+  .callout.alg .assump {
+    font-size: 13.5px;
+    color: #134e4a;
+    font-style: italic;
+    margin-bottom: 8px;
+  }
+
+  .callout.flag {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    border-left: 4px solid var(--amber);
+  }
+  .callout.flag .callout-title { color: #92400e; }
+
+  .callout.err {
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    border-left: 4px solid var(--red);
+  }
+  .callout.err .callout-title { color: #991b1b; }
+
+  .callout.gap {
+    background: #f8fafc;
+    border: 1px dashed var(--border-strong);
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 12px 0 16px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 11px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f1f5f9;
+    color: var(--ink-strong);
+    font-weight: 700;
+  }
+  tbody tr:nth-child(even) {
+    background: #fafcff;
+  }
+
+  /* Side-by-side comparison cards */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 12px 0 16px 0;
+  }
+  .compare-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: var(--surface-alt);
+  }
+  .compare-card h4 {
+    margin: 0 0 8px 0;
+    font-size: 15px;
+    color: var(--ink-strong);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+  }
+
+  /* Interactive Widgets */
+  .widget {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fcfdff;
+    margin: 18px 0 20px 0;
+    overflow: hidden;
+  }
+  .widget-bar {
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .widget-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink-strong);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .widget-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--primary);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .widget-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
+    color: var(--ink-strong);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--primary-bg);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+  .btn.primary:hover:not(:disabled) {
+    background: var(--primary-dark);
+    color: #ffffff;
+  }
+  .btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+  .btn.danger {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: var(--red);
+  }
+  .btn.danger:hover:not(:disabled), .btn.danger.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: #ffffff;
+  }
+  .btn.success {
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: var(--green);
+  }
+  .btn.success:hover:not(:disabled), .btn.success.active {
+    background: var(--green);
+    border-color: var(--green);
+    color: #ffffff;
+  }
+  .step-counter {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .widget-body {
+    padding: 16px;
+  }
+
+  /* Log trace panel inside widgets */
+  .sim-split {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .log-list {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .log-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background 0.15s;
+  }
+  .log-row:last-child { border-bottom: none; }
+  .log-row .ln {
+    color: #94a3b8;
+    min-width: 20px;
+    text-align: right;
+    user-select: none;
+  }
+  .log-row.current {
+    background: #dbeafe;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .log-row.undone {
+    background: #fef2f2;
+    color: #991b1b;
+  }
+  .log-row.redone {
+    background: #f0fdf4;
+    color: #166534;
+  }
+  .log-row.skipped {
+    background: #f8fafc;
+    color: #94a3b8;
+  }
+  .log-row.crash {
+    background: #fee2e2;
+    color: #b91c1c;
+    font-weight: 700;
+    justify-content: center;
+  }
+  .log-tag {
+    margin-left: auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .tag-undo { background: #fee2e2; color: #991b1b; }
+  .tag-redo { background: #dcfce7; color: #166534; }
+  .tag-skip { background: #e2e8f0; color: #475569; }
+  .tag-star { background: #fef3c7; color: #92400e; }
+
+  .state-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .db-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .db-cell {
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    background: #ffffff;
+    padding: 8px 6px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .db-cell .k {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .db-cell .v {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink-strong);
+    margin-top: 2px;
+  }
+  .db-cell.changed {
+    border-color: var(--primary);
+    background: var(--primary-bg);
+  }
+  .db-cell.restored {
+    border-color: var(--red);
+    background: var(--red-bg);
+  }
+  .db-cell.applied {
+    border-color: var(--green);
+    background: var(--green-bg);
+  }
+
+  .narrative-box {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    background: #ffffff;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13.8px;
+    line-height: 1.5;
+  }
+  .lists-box {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-alt);
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .lists-box div { margin-bottom: 4px; }
+  .lists-box div:last-child { margin-bottom: 0; }
+
+  .svg-frame {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+  }
+  .svg-frame svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    min-width: 540px;
+  }
+
+  /* Policy Explorer */
+  .policy-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .toggle-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 4px;
+  }
+  .policy-result-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .policy-metric {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    background: #ffffff;
+  }
+  .policy-metric .lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .policy-metric .val {
+    font-size: 15.5px;
+    font-weight: 800;
+    margin-top: 3px;
+    color: var(--ink-strong);
+  }
+
+  /* Badges */
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .pill-redo { background: #dbeafe; color: #1e40af; }
+  .pill-undo { background: #fee2e2; color: #991b1b; }
+  .pill-none { background: #e2e8f0; color: #334155; }
+  .pill-ign  { background: #fef3c7; color: #92400e; }
+
+  /* Cheat sheet grid */
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .cheat-card {
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--primary);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: var(--surface-alt);
+    font-size: 13.8px;
+    line-height: 1.5;
+  }
+  .cheat-card h4 {
+    margin: 0 0 6px 0;
+    font-size: 14.5px;
+    color: var(--ink-strong);
+  }
+  .cheat-card ul { margin: 4px 0 0 0; padding-left: 18px; }
+  .cheat-card li { margin-bottom: 4px; }
+
+  /* Exam Q&A cards */
+  .qa-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .qa-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+  .qa-head {
+    padding: 14px 16px;
+    background: var(--surface-alt);
+  }
+  .qa-num {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #ffffff;
+    background: var(--primary);
+    border-radius: 4px;
+    padding: 1px 7px;
+    margin-right: 7px;
+    vertical-align: 1px;
+  }
+  .qa-question {
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+  .qa-code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12.5px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 9px 12px;
+    margin: 10px 0 6px 0;
+    overflow-x: auto;
+    white-space: pre;
+    line-height: 1.45;
+  }
+  .qa-actions {
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .qa-answer {
+    display: none;
+    padding: 14px 16px;
+    border-top: 1px solid var(--teal-border);
+    background: var(--teal-bg);
+    font-size: 14.3px;
+  }
+  .qa-answer.open {
+    display: block;
+  }
+  .qa-answer p:last-child, .qa-answer ul:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .mobile-bar { display: flex; }
+    aside.sidebar {
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+      box-shadow: 4px 0 20px rgba(0, 0, 0, 0.14);
+    }
+    aside.sidebar.open {
+      transform: translateX(0);
+    }
+    main.content {
+      margin-left: 0;
+      padding: 18px 16px 56px 16px;
+    }
+    .sim-split, .compare-grid, .cheat-grid, .policy-result-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="progress-bar"></div>
+
+<div class="mobile-bar">
+  <span class="brand">Database Recovery Notes</span>
+  <button class="menu-btn" id="menu-toggle" type="button">Sections &#9776;</button>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar" aria-label="Section Navigation">
+    <div class="sidebar-header">
+      <div class="kicker">Database Systems</div>
+      <h1>Recovery Techniques</h1>
+      <p>Interactive Study Guide &middot; Slides 1&ndash;30</p>
+    </div>
+    <nav class="side-nav" id="side-nav">
+      <a href="#s1"><span class="num">1</span><span>Recovery Goal &amp; Main Policies</span></a>
+      <a href="#s2"><span class="num">2</span><span>DBMS Cache, Log Images &amp; Disk Writes</span></a>
+      <a href="#s3"><span class="num">3</span><span>WAL, Steal/No-Steal &amp; Force/No-Force</span></a>
+      <a href="#s4"><span class="num">4</span><span>Checkpoints &amp; Fuzzy Checkpointing</span></a>
+      <a href="#s5"><span class="num">5</span><span>Rollback, Cascading Rollback &amp; Non-DB Actions</span></a>
+      <a href="#s6"><span class="num">6</span><span>Deferred Update (NO-UNDO/REDO &amp; RDU_M)</span></a>
+      <a href="#s7"><span class="num">7</span><span>Immediate Update (UNDO/REDO &amp; RIU_M)</span></a>
+      <a href="#s8"><span class="num">8</span><span>Shadow Paging (NO-UNDO/NO-REDO)</span></a>
+      <a href="#s9"><span class="num">9</span><span>Backups &amp; Catastrophic Failures</span></a>
+      <div class="nav-divider"></div>
+      <a href="#s10"><span class="num">10</span><span>Quick-Review Cheat Sheet</span></a>
+      <a href="#s11"><span class="num">11</span><span>10 Exam Practice Questions</span></a>
+    </nav>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="content">
+    <div class="hero">
+      <div class="eyebrow">Lecture L12 &middot; Chapter 22 Study Notes</div>
+      <h1>Database Recovery Techniques</h1>
+      <p>How a DBMS restores a consistent database state after failures—from buffer cache rules and Write-Ahead Logging through checkpoints, rollback, Deferred Update (<code>RDU_M</code>), Immediate Update (<code>RIU_M</code>), Shadow Paging, and catastrophic backups.</p>
+    </div>
+
+    <!-- ==================== SECTION 1 ==================== -->
+    <section class="chapter" id="s1">
+      <div class="sec-header">
+        <h2>1. The Goal of Recovery &amp; Two Fundamental Policies</h2>
+        <span class="slide-pill">Slides 2&ndash;4</span>
+      </div>
+
+      <p>A database system can fail at any moment—while transactions are mid-flight, right after a transaction finishes, or even when a disk physically crashes. Left alone, those interruptions would leave half-finished transactions written to the database or finished transactions silently lost. The job of the <strong>recovery process</strong> is to restore the database to the <strong>most recent consistent state before the time of failure</strong>. To know what happened before the failure, the system records information about all changes applied to data items by transactions in a sequential file called the <strong>system log</strong>.</p>
+
+      <p>Because not all failures destroy the same hardware, recovery starts by distinguishing whether the disk itself survived:</p>
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <h4>Catastrophic Failure (e.g., disk crash)</h4>
+          <p>Extensive physical damage wipes out a wide portion of the database on disk. Recovery obtains a past backed-up copy of the database from <strong>archival storage</strong> (such as magnetic tape), restores it, and reconstructs a more current state by reapplying (<strong>redoing</strong>) the operations of committed transactions from a backed-up copy of the log up to the time of failure.</p>
+        </div>
+        <div class="compare-card">
+          <h4>Noncatastrophic Failure (disk intact)</h4>
+          <p>The database on disk is not physically damaged, so no complete archival copy is needed. Instead, the DBMS analyzes the <strong>online system log on disk</strong> to identify changes that could leave the database inconsistent, then reverses uncommitted changes that reached disk (<strong>UNDO</strong>) and/or reapplies committed changes that never reached disk (<strong>REDO</strong>).</p>
+        </div>
+      </div>
+
+      <h3>Deferred Update vs. Immediate Update</h3>
+      <p>For noncatastrophic failures, a transaction reaches its <strong>commit point</strong> when it has completed all its operations successfully and its effects are to become permanent. Before a transaction reaches its commit point, its updates live in main-memory buffers (the <strong>DBMS cache</strong>). This creates a fundamental design choice: should the DBMS forbid any update from touching the database on disk before commit, or allow updates to reach disk earlier?</p>
+
+      <ul>
+        <li><strong>Deferred Update Techniques (<code>NO-UNDO/REDO</code>):</strong> Physical updates to the database on disk are postponed until <em>after</em> a transaction commits. Before commit, all updates are recorded only in the main-memory buffers (cache) and persistently in the log file on disk; only after commit are those updates written from the cache to the database. Because a transaction that fails before commit has never changed the database on disk, <strong>UNDO is not needed</strong>. However, if a failure strikes after commit but before all cached updates have been written to disk, <strong>REDO</strong> is needed to reapply the committed updates from the log.</li>
+        <li><strong>Immediate Update Techniques (<code>UNDO/REDO</code> and <code>UNDO/NO-REDO</code>):</strong> Some operations of a transaction <em>may</em> update the database on disk before the transaction reaches its commit point, provided those operations are first recorded in the log on disk. If such a transaction fails before committing, its disk updates must be reversed—a process called <strong>rollback</strong> (undoing its write operations).
+          <ul>
+            <li>In the general case, committed updates may also still be waiting in memory at crash time, so both UNDO and REDO are required: the <strong><code>UNDO/REDO</code> algorithm</strong> (used most often in practice).</li>
+            <li>In a variation where the system requires <em>all</em> updates of a transaction to be written to the database on disk before it commits, every committed transaction is already on disk at crash time, so REDO is never needed—only UNDO is required: the <strong><code>UNDO/NO-REDO</code> algorithm</strong>.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3>Surviving a Crash During Recovery: Idempotence</h3>
+      <p>Designing UNDO and REDO solves a single crash, but immediately raises a harder problem: what if the system crashes <em>a second time</em> while recovery itself is still running? When recovery restarts, it may end up executing UNDO or REDO on <code>write_item</code> operations that were already executed during the interrupted first attempt.</p>
+
+      <div class="callout def">
+        <div class="callout-title">Definition &mdash; Idempotence</div>
+        <p style="margin-bottom:0;">An operation is <strong>idempotent</strong> if executing it multiple times is equivalent to executing it just once. Both individual <strong>UNDO</strong> and <strong>REDO</strong> operations—and the <strong>entire recovery process</strong>—must be idempotent so that the result of recovering from a system crash <em>during</em> recovery is identical to recovering when no crash occurs during recovery.</p>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2 ==================== -->
+    <section class="chapter" id="s2">
+      <div class="sec-header">
+        <h2>2. Inside the DBMS Cache, Log Images &amp; How Disk Writes Happen</h2>
+        <span class="slide-pill">Slides 5&ndash;7</span>
+      </div>
+
+      <p>Both deferred and immediate update rely on holding modified data in main-memory buffers before writing them back to disk, which means the recovery protocol cannot do its job unless the DBMS directly controls which disk pages are in memory, which ones have been modified, and which ones are allowed to be written back.</p>
+
+      <h3>Caching (Buffering) of Disk Blocks</h3>
+      <p>Rather than moving individual records one by one, a DBMS reads multiple disk pages (blocks) containing the required data items into main-memory buffers, updates them in memory, and later writes them back to disk. Although disk caching is traditionally an operating-system task, its tight link to recovery efficiency means the DBMS manages a pool of in-memory buffers—the <strong>DBMS cache</strong>—itself by calling low-level OS routines.</p>
+
+      <div class="callout def">
+        <div class="callout-title">DBMS Cache Directory &amp; Per-Buffer Control Bits</div>
+        <ul style="margin-bottom:0;">
+          <li><strong>Cache directory:</strong> A table of entries of the form <code>&lt;Disk_page_address, Buffer_location, ...&gt;</code> (also tracking metadata such as modifying transaction IDs) that records which database disk pages currently reside in the cache. On every data request, the DBMS checks the directory first; if the page is absent, it copies the page from disk into cache, <strong>replacing (flushing)</strong> an existing buffer if necessary to make room.</li>
+          <li><strong>Dirty bit:</strong> A flag in each directory entry initialized to <code>0</code> when a page is first read from disk and flipped to <code>1</code> as soon as the buffer is modified. When a buffer is flushed to free space, its contents must be written back to disk <strong>only if its dirty bit equals <code>1</code></strong>.</li>
+          <li><strong>Pin-unpin bit:</strong> A flag indicating whether a cached page is allowed to be written back to disk yet. A page is <strong>pinned (<code>bit = 1</code>)</strong> if the recovery protocol forbids flushing it to disk (for example, until the transaction that updated it has committed).</li>
+        </ul>
+      </div>
+
+      <h3>What Must Be Logged: BFIM, AFIM &amp; Log Entry Types</h3>
+      <p>Once a page is modified in the cache, the recovery manager needs enough information in the system log to either reverse that change or replay it later. Every write operation transitions a data item from its old value—the <strong>before-image (<code>BFIM</code>)</strong>—to its new value—the <strong>after-image (<code>AFIM</code>)</strong>. Accordingly, write commands produce two kinds of log information:</p>
+
+      <ul>
+        <li><strong>UNDO-type log entries</strong> record the item's <strong><code>BFIM</code></strong> (old value), which is needed to undo the operation during recovery by resetting the item in the database back to its <code>BFIM</code>.</li>
+        <li><strong>REDO-type log entries</strong> record the item's <strong><code>AFIM</code></strong> (new value), which is needed to redo the operation during recovery by setting the item on disk to its <code>AFIM</code>.</li>
+        <li>In an <strong><code>UNDO/REDO</code></strong> algorithm, <strong>both <code>BFIM</code> and <code>AFIM</code></strong> are recorded together in a single log entry.</li>
+        <li>Whenever <strong>cascading rollback</strong> (examined in Section 5) is possible, <code>read_item</code> entries in the log are also classified as <strong>UNDO-type entries</strong>, because inspecting them is necessary to find other transactions that must be undone.</li>
+      </ul>
+
+      <div class="callout flag">
+        <div class="callout-title">Flagged Minor Typo on Slide 6</div>
+        <p style="margin-bottom:0;">Slide 6 reads <em>"There are different types of log entry <strong>got</strong> a write command."</em> Comparing with textbook Section 22.1.3, this is a typo for <em>"<strong>for</strong> a write command."</em></p>
+      </div>
+
+      <h3>Where Modified Buffers Go on Disk: In-Place Updating vs. Shadowing</h3>
+      <p>When a dirty cache buffer is eventually flushed back to disk, the DBMS has two fundamentally different strategies for placing it on storage, and that choice determines whether a log is even required:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:22%;">Property</th>
+              <th style="width:39%;">In-Place Updating</th>
+              <th style="width:39%;">Shadowing</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Disk write destination</strong></td>
+              <td>Writes the modified buffer back to the <strong>same original disk location</strong>.</td>
+              <td>Writes the updated buffer to a <strong>different disk location</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Old value (<code>BFIM</code>)</strong></td>
+              <td>Overwritten on disk; only a <strong>single copy</strong> of each disk block is maintained.</td>
+              <td>Preserved on disk alongside the <code>AFIM</code>; <strong>multiple versions</strong> of data items can be maintained.</td>
+            </tr>
+            <tr>
+              <td><strong>Log requirement</strong></td>
+              <td><strong>Necessary</strong> for recovery, because the old disk value is destroyed upon overwrite.</td>
+              <td><strong>Not strictly necessary</strong> for recovery (in single-user systems), because both <code>BFIM</code> and <code>AFIM</code> remain on disk.</td>
+            </tr>
+            <tr>
+              <td><strong>Use in practice</strong></td>
+              <td>Used in most practical database systems.</td>
+              <td>Not typically used in practice.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3 ==================== -->
+    <section class="chapter" id="s3">
+      <div class="sec-header">
+        <h2>3. Write-Ahead Logging (WAL) &amp; Buffer Replacement Policies</h2>
+        <span class="slide-pill">Slides 8&ndash;11</span>
+      </div>
+
+      <p>Because practical systems rely on <strong>in-place updating</strong>, flushing a modified data buffer directly overwrites its <code>BFIM</code> on disk. That immediately creates a hazard: if the modified data page reaches disk before its <code>BFIM</code> is safely written to the log and the system crashes in between, the old value is lost forever and UNDO becomes impossible.</p>
+
+      <h3>Write-Ahead Logging (WAL) &amp; Cache Interaction</h3>
+      <p><strong>Write-Ahead Logging (WAL)</strong> eliminates that hazard by enforcing a strict ordering rule: the <code>BFIM</code> of an updated item must be recorded in the log, and that <strong>log entry must be flushed to disk before</strong> the <code>BFIM</code> is overwritten with the <code>AFIM</code> in the database on disk.</p>
+      <p>Inside main memory, the DBMS cache holds three kinds of blocks: <strong>data file blocks</strong>, <strong>index file blocks</strong>, and <strong>log file blocks</strong> (since the log is an append-only sequential disk file whose last <em>n</em> blocks are cached in memory). Whenever an update is applied to a cached data block, its corresponding log record is written into the last log buffer in the cache. Under WAL, the log buffer(s) containing the associated log records for that data block update <strong>must first be written to disk</strong> before the data block itself can be written back to disk from its cache buffer.</p>
+
+      <h3>Governing When Pages Reach Disk: Steal/No-Steal &amp; Force/No-Force</h3>
+      <p>WAL controls the order between log writes and data writes, but the buffer manager still needs policy rules deciding <em>when</em> a modified cache page is permitted or required to be written to disk relative to a transaction's commit point. Two independent binary choices define those rules—and logically force whether UNDO and REDO are needed during recovery:</p>
+
+      <ul>
+        <li><strong>No-Steal vs. Steal (controls writes <em>before</em> commit):</strong>
+          <ul>
+            <li>In a <strong>no-steal</strong> approach, an updated cache buffer <strong>cannot</strong> be written to disk before its modifying transaction commits; the buffer's <code>pin-unpin bit</code> is set to <code>1</code> (pinned). <em>Why UNDO is never needed:</em> no uncommitted transaction can ever have any of its updates on disk, so a failure before commit leaves disk untouched.</li>
+            <li>In a <strong>steal</strong> approach, the recovery protocol <strong>allows</strong> the buffer manager to write an updated buffer to disk before its transaction commits (for instance, when it needs a cache frame for another transaction). <em>Why UNDO is needed:</em> if that transaction later fails before committing, its stolen dirty page is already on disk and must be rolled back.</li>
+          </ul>
+        </li>
+        <li><strong>Force vs. No-Force (controls writes <em>at</em> commit):</strong>
+          <ul>
+            <li>In a <strong>force</strong> approach, <strong>all pages</strong> updated by a transaction are immediately written to disk <em>before</em> the transaction commits. <em>Why REDO is never needed:</em> once commit completes, every update is already durable on disk and cannot be lost in a crash.</li>
+            <li>In a <strong>no-force</strong> approach, updated pages do not have to be flushed before commit. <em>Why REDO is needed:</em> a crash after commit can wipe main memory while some of the committed transaction's dirty pages still reside only in the cache, so those updates must be reapplied from the log.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <div class="callout flag">
+        <div class="callout-title">Flagged Wording Slip in Textbook (Section 22.1.3, p. 817)</div>
+        <p style="margin-bottom:0;">The textbook explains no-steal by saying UNDO is never needed <em>"since a <strong>committed</strong> transaction will not have any of its updates on disk before it commits."</em> The correct phrasing is an <strong>uncommitted</strong> transaction (or <em>any</em> transaction prior to commit): it is failed, uncommitted transactions that would otherwise require UNDO, and no-steal guarantees none of their updates are on disk.</p>
+      </div>
+
+      <p>Most practical database systems choose the <strong><code>steal / no-force</code></strong> (<code>UNDO/REDO</code>) combination despite its recovery complexity. Allowing <strong>steal</strong> avoids needing an enormous buffer pool to pin all updated pages until commit, while <strong>no-force</strong> dramatically cuts disk I/O on heavily updated ("hot") pages because a page updated by one committed transaction can stay in cache and absorb writes from subsequent transactions without repeated disk writes and re-reads.</p>
+
+      <!-- WIDGET 1: Interactive Buffer Policy Explorer -->
+      <div class="widget" id="w-policy">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Interactive</span> Buffer Policy &rarr; Recovery Requirement Explorer</div>
+          <div class="widget-controls">
+            <div class="toggle-group">
+              <span class="toggle-label">Before Commit:</span>
+              <button type="button" class="btn" id="btn-nosteal">No-Steal</button>
+              <button type="button" class="btn active" id="btn-steal">Steal</button>
+            </div>
+            <div class="toggle-group">
+              <span class="toggle-label">At Commit:</span>
+              <button type="button" class="btn" id="btn-force">Force</button>
+              <button type="button" class="btn active" id="btn-noforce">No-Force</button>
+            </div>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="policy-result-grid">
+            <div class="policy-metric">
+              <div class="lbl">Recovery Category</div>
+              <div class="val" id="pol-cat">UNDO / REDO</div>
+            </div>
+            <div class="policy-metric">
+              <div class="lbl">UNDO Required?</div>
+              <div class="val" id="pol-undo">Yes (BFIM logged)</div>
+            </div>
+            <div class="policy-metric">
+              <div class="lbl">REDO Required?</div>
+              <div class="val" id="pol-redo">Yes (AFIM logged)</div>
+            </div>
+          </div>
+          <div class="narrative-box" id="pol-explain"></div>
+        </div>
+      </div>
+
+      <h3>Formal WAL Protocol &amp; DBMS Transaction Lists</h3>
+      <p>Putting WAL together with a <code>steal / no-force</code> (<code>UNDO/REDO</code>) recovery algorithm yields two strict rules, where <strong>force-writing</strong> means immediately writing the log buffer to disk:</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Write-Ahead Logging (WAL) Protocol (for UNDO/REDO Recovery)</div>
+        <div class="assump">Assumptions: In-place updating is used; the recovery algorithm requires both UNDO and REDO.</div>
+        <ol style="margin-bottom:0;">
+          <li>The <strong>BFIM</strong> of an item cannot be overwritten by its <strong>AFIM</strong> in the database on disk until <strong>all UNDO-type log entries</strong> for the updating transaction—up to this point—have been <strong>force-written to disk</strong>. <em>(Guarantees UNDO is always possible if a stolen dirty page reaches disk before a crash.)</em></li>
+          <li>The <strong>commit</strong> operation of a transaction cannot be completed until <strong>all REDO-type and UNDO-type log records</strong> for that transaction have been <strong>force-written to disk</strong>. <em>(Guarantees REDO is always possible if a crash happens after commit before cached pages reach disk.)</em></li>
+        </ol>
+      </div>
+
+      <p>To avoid scanning the entire history of transactions from scratch during recovery, the DBMS recovery subsystem also maintains transaction lists in memory: a list of <strong>active transactions</strong> (started but not yet committed), and lists of all <strong>committed</strong> and <strong>aborted</strong> transactions <strong>since the last checkpoint</strong>.</p>
+    </section>
+
+    <!-- ==================== SECTION 4 ==================== -->
+    <section class="chapter" id="s4">
+      <div class="sec-header">
+        <h2>4. Checkpoints &amp; Fuzzy Checkpointing</h2>
+        <span class="slide-pill">Slides 12&ndash;13</span>
+      </div>
+
+      <p>Under a <code>no-force</code> policy, a transaction's updated pages can linger in the cache long after it commits. Without a periodic synchronization point, a crash hours later would force the recovery manager to redo every committed transaction from the very beginning of the log. <strong>Checkpointing</strong> solves this by periodically flushing all dirty buffers to disk and marking that exact point in the log.</p>
+
+      <h3>Standard Checkpointing</h3>
+      <p>At regular intervals—decided by the DBMS recovery manager either by elapsed time (say, every <em>m</em> minutes) or by the number <em>t</em> of committed transactions since the last checkpoint—the system writes a <code>[checkpoint, list of active transactions]</code> record into the log and flushes every modified DBMS buffer to disk.</p>
+      <p>Because every dirty buffer is on disk by the time the checkpoint record is written, <strong>any transaction whose <code>[commit, T]</code> entry appears before the <code>[checkpoint]</code> record does not need its <code>WRITE</code> operations redone</strong> after a crash. Meanwhile, recording the list of active transaction IDs inside the checkpoint entry lets the recovery manager immediately identify transactions that were still in progress at checkpoint time.</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Standard Checkpointing Procedure</div>
+        <ol style="margin-bottom:0;">
+          <li><strong>Suspend</strong> execution of all transactions temporarily.</li>
+          <li><strong>Force-write</strong> all main-memory buffers that have been modified to disk.</li>
+          <li>Write a <code>[checkpoint]</code> record (including the list of active transactions) to the log, and <strong>force-write the log to disk</strong>.</li>
+          <li><strong>Resume</strong> executing transactions.</li>
+        </ol>
+      </div>
+
+      <h3>Solving the Checkpoint Freeze: Fuzzy Checkpointing</h3>
+      <p>Standard checkpointing creates a serious operational bottleneck: Step 1 suspends all transaction processing for the entire time Step 2 takes to force-write every dirty buffer to disk, causing delays that are unacceptable in practice. <strong>Fuzzy checkpointing</strong> removes that pause while ensuring a crash mid-checkpoint cannot corrupt recovery.</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Fuzzy Checkpointing Procedure</div>
+        <ol style="margin-bottom:0;">
+          <li>Write a <code>[begin_checkpoint]</code> record to the log.</li>
+          <li><strong>Resume transaction processing immediately</strong> without waiting for the modified buffers to finish flushing. Meanwhile, a special file on disk holds a <strong>pointer to the valid checkpoint</strong>, which continues pointing to the <strong>previous</strong> valid checkpoint record in the log.</li>
+          <li>Force-write the modified buffers to disk in the background (Step 2 of standard checkpointing).</li>
+          <li>Once Step 2 completes, write an <code>[end_checkpoint, ...]</code> record to the log containing the relevant information collected during checkpointing.</li>
+          <li>Update the on-disk pointer so that it now points to the <strong>new</strong> checkpoint record in the log.</li>
+        </ol>
+      </div>
+
+      <p><strong>Why this stays safe during a crash:</strong> Because the previous checkpoint record is kept intact and the disk pointer does not switch until Step 2 finishes, a crash anywhere between <code>begin_checkpoint</code> and <code>end_checkpoint</code> simply causes recovery to fall back to the previous valid checkpoint.</p>
+    </section>
+
+    <!-- ==================== SECTION 5 ==================== -->
+    <section class="chapter" id="s5">
+      <div class="sec-header">
+        <h2>5. Transaction Rollback, Cascading Rollback &amp; Non-DB Actions</h2>
+        <span class="slide-pill">Slides 14&ndash;16</span>
+      </div>
+
+      <p>Checkpointing bounds how far back REDO must scan for committed transactions, but when an active transaction fails after updating the database and before committing, the DBMS must still undo its changes—a task that becomes far more delicate when concurrent transactions read one another's uncommitted writes.</p>
+
+      <h3>Transaction Rollback &amp; Cascading Rollback</h3>
+      <p>When a transaction fails after modifying the database on disk but before reaching its commit point, the DBMS performs a <strong>transaction rollback</strong>: it restores each modified item's previous value (<code>BFIM</code>) using the transaction's UNDO-type log entries.</p>
+      <p>Now suppose a concurrent transaction <em>S</em> read the value of some data item <em>X</em> that transaction <em>T</em> wrote before <em>T</em> failed. Once <em>T</em> is rolled back, the value <em>S</em> read is no longer valid, so <em>S</em> must be rolled back as well—and if another transaction <em>R</em> read an item written by <em>S</em>, <em>R</em> must also be rolled back, and so on. This chain reaction is called <strong>cascading rollback</strong>.</p>
+
+      <ul>
+        <li><strong>When cascading rollback occurs:</strong> Only when the system's concurrency/recovery protocol guarantees <strong>recoverable schedules</strong> alone (allowing a transaction to read an uncommitted write as long as it delays committing until the writer commits).</li>
+        <li><strong>How practical systems prevent it:</strong> Because cascading rollback is complex and time-consuming, almost all practical recovery mechanisms guarantee <strong>cascadeless</strong> schedules (no transaction may read an item written by an uncommitted transaction) or <strong>strict</strong> schedules (no transaction may read <em>or write</em> an item written by an uncommitted transaction). Under cascadeless or strict schedules, cascading rollback <strong>never occurs</strong>—which also removes any need to record <code>read_item</code> operations in the log.</li>
+      </ul>
+
+      <h3>Worked Example 1: Cascading Rollback (Slide 15 / Figure 22.1)</h3>
+      <p>To see why cascading rollback requires logging <code>read_item</code> operations and unwinding multiple transactions, trace the three concurrent transactions below starting from initial database values <code>A = 30</code>, <code>B = 15</code>, <code>C = 40</code>, and <code>D = 20</code>:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>T<sub>1</sub></th><th>T<sub>2</sub></th><th>T<sub>3</sub></th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>read_item(A)</code>, <code>read_item(D)</code>, <code>write_item(D)</code></td>
+              <td><code>read_item(B)</code>, <code>write_item(B)</code>, <code>read_item(D)</code>, <code>write_item(D)</code></td>
+              <td><code>read_item(C)</code>, <code>write_item(B)</code>, <code>read_item(A)</code>, <code>write_item(A)</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>At the moment of the system crash, <code>T<sub>3</sub></code> has not committed and must be rolled back (its write is marked <code>*</code>). Checking the log reveals <code>[read_item, T2, B]</code> immediately after <code>T<sub>3</sub></code> wrote <code>B = 12</code>; therefore, <code>T<sub>2</sub></code> must also be rolled back (its writes are marked <code>**</code>). Notice that only <code>write_item</code> entries are undone during rollback—<code>read_item</code> entries exist solely to detect cascading dependencies. Step through the execution, crash, and rollback below:</p>
+
+      <!-- WIDGET 2: Cascading Rollback Stepper -->
+      <div class="widget" id="w-cascade">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Step-Through</span> Cascading Rollback Trace (Slide 15 / Fig. 22.1)</div>
+          <div class="widget-controls">
+            <button type="button" class="btn" id="cas-prev">&larr; Back</button>
+            <span class="step-counter" id="cas-counter">Step 0 / 17</span>
+            <button type="button" class="btn primary" id="cas-next">Next &rarr;</button>
+            <button type="button" class="btn" id="cas-reset">Reset</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="svg-frame">
+            <svg viewBox="0 0 780 258" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cascading rollback timeline for T3, T2, and T1">
+              <defs>
+                <marker id="cas-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+                </marker>
+                <marker id="cas-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+                </marker>
+              </defs>
+
+              <!-- Active time cursor -->
+              <line id="cas-cursor" x1="40" y1="14" x2="40" y2="224" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="3,3" opacity="0.25"/>
+
+              <!-- Track guide labels on left -->
+              <text x="32" y="54" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">T₃</text>
+              <text x="32" y="128" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">T₂</text>
+              <text x="32" y="198" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">T₁</text>
+
+              <!-- Crash line -->
+              <line x1="744" y1="14" x2="744" y2="224" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,4"/>
+              <text x="738" y="246" text-anchor="end" font-size="10.5" font-weight="700" fill="#b91c1c">System crash</text>
+
+              <!-- Time axis -->
+              <line x1="42" y1="224" x2="754" y2="224" stroke="#334155" stroke-width="1.5" marker-end="url(#cas-arr)"/>
+              <text x="768" y="228" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">Time</text>
+
+              <!-- Track T3 (y=50) -->
+              <line x1="58" y1="50" x2="744" y2="50" stroke="#334155" stroke-width="1.6"/>
+              <line x1="58" y1="39" x2="58" y2="61" stroke="#334155" stroke-width="1.6"/>
+              <text x="58" y="75" text-anchor="middle" font-size="9.2" fill="#475569">BEGIN</text>
+
+              <line x1="108" y1="39" x2="108" y2="61" stroke="#334155" stroke-width="1.4"/>
+              <text x="108" y="31" text-anchor="middle" font-size="9.2" fill="#1e293b">READ(C)</text>
+
+              <line id="cas-ev-3" x1="172" y1="39" x2="172" y2="61" stroke="#dc2626" stroke-width="2"/>
+              <text x="172" y="31" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b91c1c">WRITE(B)*</text>
+
+              <line x1="712" y1="39" x2="712" y2="61" stroke="#334155" stroke-width="1.4"/>
+              <text x="712" y="31" text-anchor="middle" font-size="9.2" fill="#1e293b">READ(A)</text>
+
+              <!-- Dirty read dependency arrow -->
+              <path d="M 176 62 C 194 94, 240 100, 266 113" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#cas-warn)"/>
+              <text x="200" y="96" text-anchor="middle" font-size="8.8" font-weight="700" fill="#b45309">reads B from T₃</text>
+
+              <!-- Track T2 (y=124) -->
+              <line x1="222" y1="124" x2="744" y2="124" stroke="#334155" stroke-width="1.6"/>
+              <line x1="222" y1="113" x2="222" y2="135" stroke="#334155" stroke-width="1.6"/>
+              <text x="222" y="149" text-anchor="middle" font-size="9.2" fill="#475569">BEGIN</text>
+
+              <line x1="274" y1="113" x2="274" y2="135" stroke="#b45309" stroke-width="1.8"/>
+              <text x="274" y="105" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b45309">READ(B)</text>
+
+              <line id="cas-ev-6" x1="338" y1="113" x2="338" y2="135" stroke="#dc2626" stroke-width="2"/>
+              <text x="338" y="105" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b91c1c">WRITE(B)**</text>
+
+              <line x1="598" y1="113" x2="598" y2="135" stroke="#334155" stroke-width="1.4"/>
+              <text x="598" y="105" text-anchor="middle" font-size="9.2" fill="#1e293b">READ(D)</text>
+
+              <line id="cas-ev-12" x1="664" y1="113" x2="664" y2="135" stroke="#dc2626" stroke-width="2"/>
+              <text x="664" y="105" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b91c1c">WRITE(D)**</text>
+
+              <!-- Track T1 (y=194) -->
+              <line x1="382" y1="194" x2="744" y2="194" stroke="#334155" stroke-width="1.6"/>
+              <line x1="382" y1="183" x2="382" y2="205" stroke="#334155" stroke-width="1.6"/>
+              <text x="382" y="218" text-anchor="middle" font-size="9.2" fill="#475569">BEGIN</text>
+
+              <line x1="430" y1="183" x2="430" y2="205" stroke="#334155" stroke-width="1.4"/>
+              <text x="430" y="175" text-anchor="middle" font-size="9.2" fill="#1e293b">READ(A)</text>
+
+              <line x1="488" y1="183" x2="488" y2="205" stroke="#334155" stroke-width="1.4"/>
+              <text x="488" y="175" text-anchor="middle" font-size="9.2" fill="#1e293b">READ(D)</text>
+
+              <line x1="548" y1="183" x2="548" y2="205" stroke="#334155" stroke-width="1.4"/>
+              <text x="548" y="175" text-anchor="middle" font-size="9.2" fill="#1e293b">WRITE(D)</text>
+            </svg>
+          </div>
+
+          <div class="sim-split">
+            <div class="log-list" id="cas-log"></div>
+            <div class="state-panel">
+              <div class="db-grid" id="cas-db">
+                <div class="db-cell" data-k="A"><div class="k">A</div><div class="v">30</div></div>
+                <div class="db-cell" data-k="B"><div class="k">B</div><div class="v">15</div></div>
+                <div class="db-cell" data-k="C"><div class="k">C</div><div class="v">40</div></div>
+                <div class="db-cell" data-k="D"><div class="k">D</div><div class="v">20</div></div>
+              </div>
+              <div class="narrative-box" id="cas-note"></div>
+              <div class="lists-box" id="cas-legend">
+                <div><strong><code>*</code></strong> T<sub>3</sub> is rolled back because it did not reach its commit point.</div>
+                <div><strong><code>**</code></strong> T<sub>2</sub> is rolled back because it read the value of item <code>B</code> written by T<sub>3</sub>.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout flag">
+        <div class="callout-title">Flagged Incompleteness in Slide 15 &amp; Textbook Figure 22.1</div>
+        <p style="margin-bottom:0;">Neither Slide 15 nor textbook Figure 22.1 contains a <code>[commit, T1]</code> log entry before the crash, yet both leave <code>[write_item, T1, D, 20, 25]</code> unmarked. In a real crash on this exact log, <code>T<sub>1</sub></code> is also uncommitted and would have to be rolled back too (restoring <code>D &larr; 20</code>, which would independently cascade to <code>T<sub>2</sub></code> via <code>[read_item, T2, D]</code>). The figure intentionally isolates <code>T<sub>3</sub></code>'s rollback to demonstrate cascading rollback from <code>T<sub>3</sub></code> to <code>T<sub>2</sub></code>.</p>
+      </div>
+
+      <h3>Transaction Actions That Do Not Affect the Database</h3>
+      <p>Rolling back modified data items restores the database itself, but a transaction often performs external actions—such as <strong>generating and printing messages or reports</strong> from retrieved database data—that the database log cannot "un-print." If a transaction fails before committing, delivering those reports to users could cause them to act on invalid information and subsequently corrupt the database. Therefore, commands that generate external reports or messages are queued as <strong>batch jobs</strong> that execute <strong>only after</strong> the transaction reaches its commit point; if the transaction fails beforehand, the batch jobs are <strong>canceled</strong>.</p>
+
+      <div class="callout flag">
+        <div class="callout-title">Slide Title Clarification (Slide 16)</div>
+        <p style="margin-bottom:0;">Slide 16 is titled <em>"Transactions that Do Not Affect the Database,"</em> whereas textbook Section 22.1.6 more accurately titles this <em>"Transaction <strong>Actions</strong> That Do Not Affect the Database"</em>—the point applies to external side-effect actions inside a transaction, not entire read-only transactions.</p>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 6 ==================== -->
+    <section class="chapter" id="s6">
+      <div class="sec-header">
+        <h2>6. Deferred Update Recovery (NO-UNDO/REDO &amp; RDU_M)</h2>
+        <span class="slide-pill">Slides 17&ndash;22</span>
+      </div>
+
+      <p>Rolling back uncommitted writes and guarding against cascading rollback add substantial machinery to recovery. The simplest way to avoid UNDO altogether is to adopt the <strong>no-steal</strong> policy introduced in Section 3: postpone every physical update to the database on disk until after the transaction commits.</p>
+
+      <h3>Mechanism, Protocol &amp; Practical Limits</h3>
+      <p>Under <strong>deferred update</strong>, while a transaction executes, its updates are recorded only in the main-memory cache buffers and in the log. Only after the transaction reaches its commit point and its log buffer is force-written to disk are the updates written from cache to the database. Because a transaction that fails before commit never touches the database on disk, <strong>UNDO-type log entries are unnecessary</strong>—only <strong>REDO-type log entries (<code>AFIM</code>)</strong> are stored. However, keeping every modified buffer pinned in cache until commit means deferred update is practical only for <strong>short transactions</strong> that modify <strong>few items</strong>; otherwise, pinned buffers cannot be replaced and the system risks running out of buffer space.</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Deferred Update Protocol</div>
+        <ol style="margin-bottom:0;">
+          <li>A transaction <strong>cannot change the database on disk</strong> until it reaches its commit point; therefore, all cache buffers modified by the transaction must be <strong>pinned</strong> until commit (<strong>no-steal policy</strong>).</li>
+          <li>A transaction <strong>does not reach its commit point</strong> until all its <strong>REDO-type</strong> log entries are recorded in the log and the log buffer is <strong>force-written to disk</strong> (a restatement of WAL).</li>
+        </ol>
+      </div>
+
+      <p><strong>When REDO is needed:</strong> Only if the system crashes <em>after</em> a transaction has committed (and force-written its log) but <em>before</em> all of its cached changes have been written to the database on disk.</p>
+
+      <h3>Multiuser Deferred Update: Procedure <code>RDU_M</code></h3>
+      <p>When multiple transactions run concurrently, concurrency control (CC) and recovery must work together. Assume the CC manager uses <strong>strict two-phase locking</strong> (write locks on modified items are held until the transaction reaches its commit point, ensuring strict and serializable schedules) and the log includes <code>[checkpoint]</code> records. Recovery then follows procedure <code>RDU_M</code> (<em>Recovery using Deferred Update in a Multiuser environment</em>):</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Procedure RDU_M (NO-UNDO/REDO with Checkpoints)</div>
+        <div class="assump">Assumptions: Multiuser environment using strict two-phase locking; <code>[checkpoint]</code> records exist in the log.</div>
+        <ol>
+          <li>Use two lists of transactions maintained by the system: the <strong>commit list (T)</strong> of transactions committed <em>since the last checkpoint</em>, and the <strong>active list (T&prime;)</strong> of active (uncommitted) transactions.</li>
+          <li><strong>REDO</strong> all <code>WRITE</code> operations of transactions in the <strong>commit list (T)</strong> from the log, in the <strong>order in which they were written into the log</strong>, using <code>REDO(WRITE_OP)</code>.</li>
+          <li>Active transactions in <strong>T&prime;</strong> did not commit and are ignored—they are effectively canceled and must be <strong>resubmitted</strong>.</li>
+        </ol>
+        <p style="margin:8px 0 0 0;"><strong>Procedure <code>REDO(WRITE_OP)</code>:</strong> Examine log entry <code>[write_item, T, X, new_value]</code> and set the value of item <code>X</code> in the database to <code>new_value</code> (the <strong>AFIM</strong>).</p>
+      </div>
+
+      <h3>Worked Example 2: Recovery Timeline with Checkpointing (Slide 20 / Figure 22.2)</h3>
+      <p>Consider five transactions running around a checkpoint at time <code>t<sub>1</sub></code> and a system crash at time <code>t<sub>2</sub></code>. At <code>t<sub>1</sub></code>, <code>T<sub>1</sub></code> had already committed, while <code>T<sub>3</sub></code> and <code>T<sub>4</sub></code> were still active. Before the crash at <code>t<sub>2</sub></code>, <code>T<sub>3</sub></code> and <code>T<sub>2</sub></code> committed, whereas <code>T<sub>4</sub></code> and <code>T<sub>5</sub></code> never committed. Step through each transaction to see what <code>RDU_M</code> does and why:</p>
+
+      <!-- WIDGET 3: Checkpointing Timeline Stepper (RDU_M) -->
+      <div class="widget" id="w-tl-rdu">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Step-Through</span> Checkpointing Timeline under RDU_M (Slide 20 / Fig. 22.2)</div>
+          <div class="widget-controls">
+            <button type="button" class="btn" id="tl1-prev">&larr; Back</button>
+            <span class="step-counter" id="tl1-counter">Step 0 / 5</span>
+            <button type="button" class="btn primary" id="tl1-next">Next &rarr;</button>
+            <button type="button" class="btn" id="tl1-reset">Reset</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="svg-frame">
+            <svg viewBox="0 0 720 218" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RDU_M checkpointing timeline for T1 through T5">
+              <defs>
+                <marker id="tl1-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+                </marker>
+              </defs>
+              <!-- Vertical markers -->
+              <line x1="190" y1="14" x2="190" y2="184" stroke="#1d4ed8" stroke-width="1.8"/>
+              <text x="190" y="204" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1d4ed8">Checkpoint (t₁)</text>
+
+              <line x1="456" y1="14" x2="456" y2="184" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,4"/>
+              <text x="456" y="204" text-anchor="middle" font-size="10.8" font-weight="700" fill="#b91c1c">System crash (t₂)</text>
+
+              <!-- Time axis -->
+              <line x1="28" y1="184" x2="488" y2="184" stroke="#334155" stroke-width="1.5" marker-end="url(#tl1-arr)"/>
+              <text x="510" y="188" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">Time</text>
+
+              <!-- Action column header -->
+              <text x="524" y="20" font-size="10.5" font-weight="700" fill="#475569">RDU_M Decision</text>
+              <line x1="520" y1="25" x2="706" y2="25" stroke="#cbd5e1" stroke-width="1"/>
+
+              <!-- Highlight row backdrop -->
+              <rect id="tl1-hl" x="20" y="26" width="688" height="28" rx="5" fill="#eff6ff" stroke="#93c5fd" opacity="0"/>
+
+              <!-- T1 -->
+              <text x="50" y="44" text-anchor="end" font-size="12" font-weight="700" fill="#0f172a">T₁</text>
+              <line x1="58" y1="40" x2="170" y2="40" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="170" cy="40" r="4" fill="#64748b"/>
+              <text id="tl1-a1" x="524" y="44" font-size="10.5" fill="#64748b">No REDO (committed &lt; t₁)</text>
+
+              <!-- T2 -->
+              <text x="232" y="74" text-anchor="end" font-size="12" font-weight="700" fill="#0f172a">T₂</text>
+              <line x1="240" y1="70" x2="368" y2="70" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="368" cy="70" r="4" fill="#1d4ed8"/>
+              <text id="tl1-a2" x="524" y="74" font-size="10.5" font-weight="700" fill="#1d4ed8">REDO (committed &gt; t₁)</text>
+
+              <!-- T3 -->
+              <text x="98" y="104" text-anchor="end" font-size="12" font-weight="700" fill="#0f172a">T₃</text>
+              <line x1="106" y1="100" x2="244" y2="100" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="244" cy="100" r="4" fill="#1d4ed8"/>
+              <text id="tl1-a3" x="524" y="104" font-size="10.5" font-weight="700" fill="#1d4ed8">REDO (committed &gt; t₁)</text>
+
+              <!-- T4 -->
+              <text x="118" y="134" text-anchor="end" font-size="12" font-weight="700" fill="#0f172a">T₄</text>
+              <line x1="126" y1="130" x2="456" y2="130" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+              <text id="tl1-a4" x="524" y="134" font-size="10.5" font-weight="700" fill="#b45309">Ignore / resubmit (active)</text>
+
+              <!-- T5 -->
+              <text x="260" y="164" text-anchor="end" font-size="12" font-weight="700" fill="#0f172a">T₅</text>
+              <line x1="268" y1="160" x2="456" y2="160" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+              <text id="tl1-a5" x="524" y="164" font-size="10.5" font-weight="700" fill="#b45309">Ignore / resubmit (active)</text>
+            </svg>
+          </div>
+          <div class="narrative-box" id="tl1-note"></div>
+        </div>
+      </div>
+
+      <h3>Backward-Scan Optimization, Drawbacks &amp; Benefits</h3>
+      <p>Standard <code>RDU_M</code> replays committed writes forward in log order, which wastes disk writes whenever the same data item <code>X</code> is updated multiple times by committed transactions since the last checkpoint—every earlier REDO of <code>X</code> is simply overwritten by the last one. To make <code>NO-UNDO/REDO</code> more efficient, only the <strong>last update</strong> of <code>X</code> needs to be redone:</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Backward-Scan Optimization for NO-UNDO/REDO</div>
+        <ol style="margin-bottom:0;">
+          <li>Scan the log <strong>backward</strong> starting from the end of the log (stopping at the last checkpoint).</li>
+          <li>Maintain a <strong>list of redone items</strong> (initially empty).</li>
+          <li>Whenever a <code>write_item</code> of a committed transaction on item <code>X</code> is encountered, check the list: if <code>X</code> is <em>not</em> on the list, apply <code>REDO</code> and add <code>X</code> to the list; if <code>X</code> is already on the list, skip it because its latest committed value has already been recovered.</li>
+        </ol>
+      </div>
+
+      <p>If a transaction aborts during normal execution (for example, due to deadlock detection), it is simply <strong>resubmitted</strong> because it has made no changes on disk. Weighing the whole multiuser deferred-update approach reveals a clear trade-off:</p>
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <h4>Benefits (Why UNDO Is Never Needed)</h4>
+          <ul style="margin-bottom:0;">
+            <li><strong>No rollback on failure:</strong> A transaction records no changes in the database on disk until after it commits.</li>
+            <li><strong>No cascading rollback:</strong> Because strict 2PL keeps write locks until commit, no transaction ever reads an item written by an uncommitted transaction.</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <h4>Drawbacks</h4>
+          <ul style="margin-bottom:0;">
+            <li><strong>Limited concurrency:</strong> Holding all write locks until commit restricts concurrent execution.</li>
+            <li><strong>Excessive buffer space:</strong> Pinning all modified items in cache until commit consumes large amounts of memory.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Worked Example 3: Deferred Update with Concurrent Transactions (Slide 22 / Figure 22.3)</h3>
+      <p>Trace <code>RDU_M</code> on four concurrent transactions whose operations are:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>T<sub>1</sub></th><th>T<sub>2</sub></th><th>T<sub>3</sub></th><th>T<sub>4</sub></th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>read_item(A)</code>, <code>read_item(D)</code>, <code>write_item(D)</code></td>
+              <td><code>read_item(B)</code>, <code>write_item(B)</code>, <code>read_item(D)</code>, <code>write_item(D)</code></td>
+              <td><code>read_item(A)</code>, <code>write_item(A)</code>, <code>read_item(C)</code>, <code>write_item(C)</code></td>
+              <td><code>read_item(B)</code>, <code>write_item(B)</code>, <code>read_item(A)</code>, <code>write_item(A)</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Notice that the log contains only <code>AFIM</code> values (no <code>BFIM</code> and no <code>read_item</code> entries). At the crash, <code>T<sub>1</sub></code> committed before <code>[checkpoint]</code> (already persisted), <code>T<sub>4</sub></code> committed after <code>[checkpoint]</code> (must be redone: <code>B := 15</code>, <code>A := 20</code>), and <code>T<sub>2</sub></code> and <code>T<sub>3</sub></code> never committed (ignored). Use the mode buttons below to step through both standard forward <code>RDU_M</code> and the backward-scan optimization:</p>
+
+      <!-- WIDGET 4: Deferred Update Log Recovery Stepper (Slide 22) -->
+      <div class="widget" id="w-rdu">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Step-Through</span> RDU_M Recovery Trace (Slide 22 / Fig. 22.3)</div>
+          <div class="widget-controls">
+            <button type="button" class="btn active" id="rdu-mode-fwd">Forward RDU_M</button>
+            <button type="button" class="btn" id="rdu-mode-bwd">Backward Optimization</button>
+            <button type="button" class="btn" id="rdu-prev">&larr; Back</button>
+            <span class="step-counter" id="rdu-counter">Step 0 / 5</span>
+            <button type="button" class="btn primary" id="rdu-next">Next &rarr;</button>
+            <button type="button" class="btn" id="rdu-reset">Reset</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="sim-split">
+            <div class="log-list" id="rdu-log"></div>
+            <div class="state-panel">
+              <div class="db-grid" id="rdu-db">
+                <div class="db-cell" data-k="A"><div class="k">A (disk)</div><div class="v">orig</div></div>
+                <div class="db-cell" data-k="B"><div class="k">B (disk)</div><div class="v">orig</div></div>
+                <div class="db-cell" data-k="C"><div class="k">C (disk)</div><div class="v">orig</div></div>
+                <div class="db-cell" data-k="D"><div class="k">D (disk)</div><div class="v">20</div></div>
+              </div>
+              <div class="lists-box" id="rdu-lists"></div>
+              <div class="narrative-box" id="rdu-note"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 7 ==================== -->
+    <section class="chapter" id="s7">
+      <div class="sec-header">
+        <h2>7. Immediate Update Recovery (UNDO/NO-REDO &amp; UNDO/REDO / RIU_M)</h2>
+        <span class="slide-pill">Slides 23&ndash;24</span>
+      </div>
+
+      <p>Deferred update keeps recovery simple, but its <code>no-steal</code> rule pins every modified page in memory until commit—breaking down whenever transactions are long or modify many pages. To remove that buffer bottleneck, <strong>immediate update</strong> switches to a <strong>steal</strong> strategy, allowing modified buffers to be written to the database on disk before a transaction commits.</p>
+
+      <h3>Mechanism &amp; the Two Categories</h3>
+      <p>Under immediate update, when a transaction issues an update command, the database on disk <em>can</em> be updated immediately without waiting for commit (note that it is <em>not</em> required that every update go straight to disk—only permitted). Because an uncommitted write may already be on disk when a transaction fails, the DBMS must be able to roll it back; therefore, <strong>UNDO-type log entries (<code>BFIM</code>)</strong> must be stored in the log (and force-written via WAL before overwriting disk). Pairing the <strong>steal</strong> rule with either <strong>force</strong> or <strong>no-force</strong> produces two categories:</p>
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <h4>1. <code>UNDO/NO-REDO</code> (<code>steal / force</code>)</h4>
+          <p style="margin-bottom:0;">Requires that <strong>all updates</strong> of a transaction be recorded in the database on disk <strong>before</strong> the transaction commits. Because every committed transaction is already on disk, REDO is never needed; only UNDO is required.</p>
+        </div>
+        <div class="compare-card">
+          <h4>2. <code>UNDO/REDO</code> (<code>steal / no-force</code>)</h4>
+          <p style="margin-bottom:0;">Allows a transaction to commit <strong>before</strong> all of its changes are written to disk. This is the <strong>most complex</strong> recovery technique, and the <strong>most commonly used in practice</strong>.</p>
+        </div>
+      </div>
+
+      <div class="callout gap">
+        <strong>Scope note on <code>UNDO/NO-REDO</code>:</strong> Neither the slides nor the textbook provides a step-by-step recovery algorithm for <code>UNDO/NO-REDO</code> (the textbook leaves constructing that variation as an exercise).
+      </div>
+
+      <h3>Multiuser Immediate Update: Procedure <code>RIU_M</code></h3>
+      <p>Just as with deferred update, concurrent execution links recovery to concurrency control. Assume the log contains <code>[checkpoint]</code> records and the concurrency control protocol guarantees <strong>strict schedules</strong>—for example, <strong>strict two-phase locking</strong> (no transaction can read or write an item until the transaction that last wrote it has committed). Deadlocks can still occur under strict 2PL and require aborting and undoing transactions, but strictness guarantees that undoing an operation simply restores its <code>BFIM</code> with zero cascading rollback.</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Procedure RIU_M (UNDO/REDO with Checkpoints)</div>
+        <div class="assump">Assumptions: Log includes checkpoints; concurrency control produces strict schedules (e.g., strict two-phase locking).</div>
+        <ol>
+          <li>Use two lists of transactions maintained by the system: the <strong>committed transactions since the last checkpoint</strong> and the <strong>active transactions</strong>.</li>
+          <li><strong>UNDO</strong> all <code>write_item</code> operations of the <strong>active (uncommitted)</strong> transactions using <code>UNDO(WRITE_OP)</code>, proceeding in the <strong>reverse of the order</strong> in which they were written into the log.</li>
+          <li><strong>REDO</strong> all <code>write_item</code> operations of the <strong>committed</strong> transactions (since the last checkpoint) from the log, proceeding in the <strong>order in which they were written into the log</strong>, using <code>REDO(WRITE_OP)</code>.</li>
+        </ol>
+        <p style="margin:8px 0 0 0;"><strong>Procedure <code>UNDO(WRITE_OP)</code>:</strong> Examine log entry <code>[write_item, T, X, old_value, new_value]</code> and set the value of item <code>X</code> in the database to <code>old_value</code> (the <strong>BFIM</strong>). Undoing multiple writes from one or more transactions must proceed in <strong>reverse log order</strong>.</p>
+      </div>
+
+      <p><strong>Why UNDO runs backward while REDO runs forward:</strong> Suppose an active transaction updates item <code>X</code> twice—first from <code>10 &rarr; 20</code>, then from <code>20 &rarr; 35</code>. Undoing in <strong>reverse</strong> order resets <code>X &larr; 20</code> and then <code>X &larr; 10</code>, recovering the true pre-transaction value; undoing forward would end at <code>20</code> and leave the database corrupted. Conversely, replaying committed writes in <strong>forward</strong> log order ensures the final committed write to <code>X</code> wins.</p>
+
+      <!-- WIDGET 5: Side-by-side RDU_M vs RIU_M Comparison on Slide 20 Timeline -->
+      <div class="widget" id="w-riu-cmp">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Comparison</span> Stepping Through Slide 20 Timeline: RDU_M vs. RIU_M</div>
+          <div class="widget-controls">
+            <button type="button" class="btn" id="cmp-prev">&larr; Back</button>
+            <span class="step-counter" id="cmp-counter">Tx 1 / 5</span>
+            <button type="button" class="btn primary" id="cmp-next">Next &rarr;</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="svg-frame">
+            <svg viewBox="0 0 720 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparison timeline for RDU_M and RIU_M">
+              <defs>
+                <marker id="cmp-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+                </marker>
+              </defs>
+              <line x1="210" y1="10" x2="210" y2="140" stroke="#1d4ed8" stroke-width="1.6"/>
+              <text x="210" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">Checkpoint (t₁)</text>
+              <line x1="560" y1="10" x2="560" y2="140" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="5,4"/>
+              <text x="560" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b91c1c">System crash (t₂)</text>
+              <line x1="32" y1="140" x2="616" y2="140" stroke="#334155" stroke-width="1.4" marker-end="url(#cmp-arr)"/>
+              <text x="640" y="144" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">Time</text>
+
+              <rect id="cmp-hl" x="26" y="14" width="664" height="24" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+
+              <text x="62" y="30" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">T₁</text>
+              <line x1="70" y1="26" x2="188" y2="26" stroke="#64748b" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="188" cy="26" r="3.6" fill="#64748b"/>
+
+              <text x="256" y="54" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">T₂</text>
+              <line x1="264" y1="50" x2="430" y2="50" stroke="#1d4ed8" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="430" cy="50" r="3.6" fill="#1d4ed8"/>
+
+              <text x="116" y="78" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">T₃</text>
+              <line x1="124" y1="74" x2="290" y2="74" stroke="#1d4ed8" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="290" cy="74" r="3.6" fill="#1d4ed8"/>
+
+              <text x="136" y="102" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">T₄</text>
+              <line x1="144" y1="98" x2="560" y2="98" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round"/>
+
+              <text x="312" y="126" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">T₅</text>
+              <line x1="320" y1="122" x2="560" y2="122" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="compare-grid" style="margin-bottom:0;">
+            <div class="compare-card">
+              <h4 id="cmp-rdu-h">RDU_M (Deferred &middot; No-Steal)</h4>
+              <p id="cmp-rdu-p" style="margin-bottom:0;"></p>
+            </div>
+            <div class="compare-card">
+              <h4 id="cmp-riu-h">RIU_M (Immediate &middot; Steal)</h4>
+              <p id="cmp-riu-p" style="margin-bottom:0;"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 8 ==================== -->
+    <section class="chapter" id="s8">
+      <div class="sec-header">
+        <h2>8. Shadow Paging: Recovery Without a Log (NO-UNDO/NO-REDO)</h2>
+        <span class="slide-pill">Slides 25&ndash;28</span>
+      </div>
+
+      <p>Both deferred and immediate update overwrite disk blocks in place and therefore depend on maintaining, force-writing, and scanning a system log. Returning to the <strong>shadowing</strong> strategy introduced in Section 2 asks a radically different question: if modified pages are written to new disk blocks instead of overwriting old ones, can we recover without UNDO, without REDO, and—in a single-user system—without a log at all?</p>
+
+      <h3>Directories &amp; Single-User Protocol</h3>
+      <p><strong>Shadow paging</strong> requires <strong>no log in a single-user environment</strong> (in a multiuser environment, a log may still be needed for concurrency control). It views the database as <em>n</em> fixed-size disk pages (blocks) accessed through a <strong>directory</strong> with <em>n</em> entries—conceptually similar to the <strong>page table</strong> an operating system maintains for each process—where the <em>i</em>-th entry points to the <em>i</em>-th database page on disk. All reads and writes go through this directory (kept in main memory if it is not too large).</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Shadow Paging Execution, Recovery &amp; Commit Protocol (Single-User)</div>
+        <ol style="margin-bottom:0;">
+          <li><strong>Transaction begins:</strong> Copy the <strong>current directory</strong> into a <strong>shadow directory</strong> and save the shadow directory on disk. The transaction uses the current directory; the <strong>shadow directory is never modified</strong> during execution.</li>
+          <li><strong>On each <code>write_item</code>:</strong> Create a <strong>new copy</strong> of the modified database page and write it elsewhere—into a previously <strong>unused disk block</strong>—leaving the old page untouched. Update the <strong>current directory</strong> entry to point to the new disk block; the shadow directory still points to the old unmodified disk block.</li>
+          <li><strong>Failure recovery (<code>NO-UNDO/NO-REDO</code>):</strong> Discard the current directory, free the newly created modified database pages, and <strong>reinstate the shadow directory</strong>.</li>
+          <li><strong>Commit:</strong> Discard the previous <strong>shadow directory</strong> (making the current directory the new persistent database state) and release the replaced old pages.</li>
+        </ol>
+      </div>
+
+      <p><strong>Why shadow paging is <code>NO-UNDO/NO-REDO</code>:</strong> On failure, reinstating the untouched shadow directory restores the exact pre-transaction database state without undoing any data items (<strong>NO-UNDO</strong>). On commit, all newly modified pages are already written to disk before the shadow directory is discarded, so no redoing is needed (<strong>NO-REDO</strong>).</p>
+
+      <h3>Worked Example 4: Updating Pages 2 and 5 (Slide 26 / Figure 22.4)</h3>
+      <p>In a 6-page database (<code>Page 1</code>–<code>Page 6</code>), suppose a transaction updates <strong>Page 2</strong> and <strong>Page 5</strong>. Unmodified pages (<code>1, 3, 4, 6</code>) remain shared by both directories, while updated pages exist in two versions simultaneously: the shadow directory points to <code>Page 2 (old)</code> and <code>Page 5 (old)</code>, and the current directory points to <code>Page 2 (new)</code> and <code>Page 5 (new)</code>. Step through the entire lifecycle—including both crash recovery and commit—below:</p>
+
+      <!-- WIDGET 6: Shadow Paging Interactive Simulator -->
+      <div class="widget" id="w-shadow">
+        <div class="widget-bar">
+          <div class="widget-title"><span class="widget-badge">Simulator</span> Shadow Paging Lifecycle (Slide 26 / Fig. 22.4)</div>
+          <div class="widget-controls">
+            <button type="button" class="btn" id="sh-prev">&larr; Back</button>
+            <span class="step-counter" id="sh-counter">Step 0 / 3</span>
+            <button type="button" class="btn primary" id="sh-next">Next &rarr;</button>
+            <button type="button" class="btn danger" id="sh-crash">Simulate Crash</button>
+            <button type="button" class="btn success" id="sh-commit">Simulate Commit</button>
+            <button type="button" class="btn" id="sh-reset">Reset</button>
+          </div>
+        </div>
+        <div class="widget-body">
+          <div class="svg-frame">
+            <svg viewBox="0 0 720 306" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive shadow paging diagram">
+              <defs>
+                <marker id="sh-sl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="sh-nw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+                </marker>
+                <marker id="sh-ol" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+                </marker>
+              </defs>
+
+              <!-- Headers -->
+              <text x="90" y="16" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Current directory</text>
+              <text id="sh-cur-sub" x="90" y="30" text-anchor="middle" font-size="9.5" fill="#475569">(initial state)</text>
+
+              <text x="360" y="16" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Database disk blocks</text>
+              <text x="360" y="30" text-anchor="middle" font-size="9.5" fill="#475569">(fixed-size pages)</text>
+
+              <text id="sh-shd-hdr" x="630" y="16" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Shadow directory</text>
+              <text id="sh-shd-sub" x="630" y="30" text-anchor="middle" font-size="9.5" fill="#475569">(not yet created)</text>
+
+              <!-- Current Directory Group -->
+              <g id="sh-cur-group">
+                <g stroke="#64748b" stroke-width="1.2">
+                  <rect x="34" y="48"  width="112" height="30" fill="#ffffff"/>
+                  <rect id="sh-cur-r2" x="34" y="78"  width="112" height="30" fill="#ffffff"/>
+                  <rect x="34" y="108" width="112" height="30" fill="#ffffff"/>
+                  <rect x="34" y="138" width="112" height="30" fill="#ffffff"/>
+                  <rect id="sh-cur-r5" x="34" y="168" width="112" height="30" fill="#ffffff"/>
+                  <rect x="34" y="198" width="112" height="30" fill="#ffffff"/>
+                </g>
+                <g font-size="10.5" font-weight="700" fill="#334155" text-anchor="end">
+                  <text x="26" y="67">1</text><text x="26" y="97">2</text><text x="26" y="127">3</text>
+                  <text x="26" y="157">4</text><text x="26" y="187">5</text><text x="26" y="217">6</text>
+                </g>
+                <circle cx="130" cy="63" r="3" fill="#475569"/>
+                <circle id="sh-cur-d2" cx="130" cy="93" r="3.2" fill="#475569"/>
+                <circle cx="130" cy="123" r="3" fill="#475569"/>
+                <circle cx="130" cy="153" r="3" fill="#475569"/>
+                <circle id="sh-cur-d5" cx="130" cy="183" r="3.2" fill="#475569"/>
+                <circle cx="130" cy="213" r="3" fill="#475569"/>
+
+                <!-- Static pointers for 1, 3, 4, 6 -->
+                <g fill="none" stroke="#475569" stroke-width="1.35">
+                  <polyline points="130,63 250,63 250,82.5 278,82.5" marker-end="url(#sh-sl)"/>
+                  <polyline points="130,123 234,123 234,163.5 278,163.5" marker-end="url(#sh-sl)"/>
+                  <polyline points="130,153 216,153 216,109.5 278,109.5" marker-end="url(#sh-sl)"/>
+                  <polyline points="130,213 264,213 264,190.5 278,190.5" marker-end="url(#sh-sl)"/>
+                </g>
+                <!-- Dynamic pointers for 2 and 5 -->
+                <polyline id="sh-c2-old" points="130,93 198,93 198,136.5 278,136.5" fill="none" stroke="#475569" stroke-width="1.35" marker-end="url(#sh-sl)"/>
+                <polyline id="sh-c2-new" points="130,93 198,93 198,217.5 278,217.5" fill="none" stroke="#0f766e" stroke-width="1.85" marker-end="url(#sh-nw)" display="none"/>
+
+                <polyline id="sh-c5-old" points="130,183 178,183 178,55.5 278,55.5" fill="none" stroke="#475569" stroke-width="1.35" marker-end="url(#sh-sl)"/>
+                <polyline id="sh-c5-new" points="130,183 178,183 178,244.5 278,244.5" fill="none" stroke="#0f766e" stroke-width="1.85" marker-end="url(#sh-nw)" display="none"/>
+              </g>
+
+              <!-- Disk Blocks (x=280..440, h=27 each) -->
+              <g stroke="#475569" stroke-width="1.2">
+                <rect id="sh-blk-5o" x="280" y="42"  width="160" height="27" fill="#ffffff"/>
+                <rect x="280" y="69"  width="160" height="27" fill="#ffffff"/>
+                <rect x="280" y="96"  width="160" height="27" fill="#ffffff"/>
+                <rect id="sh-blk-2o" x="280" y="123" width="160" height="27" fill="#ffffff"/>
+                <rect x="280" y="150" width="160" height="27" fill="#ffffff"/>
+                <rect x="280" y="177" width="160" height="27" fill="#ffffff"/>
+                <rect id="sh-blk-2n" x="280" y="204" width="160" height="27" fill="#f1f5f9" stroke-dasharray="4,2"/>
+                <rect id="sh-blk-5n" x="280" y="231" width="160" height="27" fill="#f1f5f9" stroke-dasharray="4,2"/>
+                <rect x="280" y="258" width="160" height="27" fill="#f1f5f9" stroke-dasharray="4,2"/>
+              </g>
+              <g font-size="10.5" text-anchor="middle" fill="#0f172a">
+                <text id="sh-txt-5o" x="360" y="59.5">Page 5</text>
+                <text x="360" y="86.5">Page 1</text>
+                <text x="360" y="113.5">Page 4</text>
+                <text id="sh-txt-2o" x="360" y="140.5">Page 2</text>
+                <text x="360" y="167.5">Page 3</text>
+                <text x="360" y="194.5">Page 6</text>
+                <text id="sh-txt-2n" x="360" y="221.5" fill="#94a3b8">(unused block)</text>
+                <text id="sh-txt-5n" x="360" y="248.5" fill="#94a3b8">(unused block)</text>
+                <text x="360" y="275.5" font-size="9.5" fill="#94a3b8">(unused block)</text>
+              </g>
+
+              <!-- Shadow Directory Group -->
+              <g id="sh-shd-group" opacity="0.18">
+                <g stroke="#64748b" stroke-width="1.2">
+                  <rect x="574" y="48"  width="112" height="30" fill="#ffffff"/>
+                  <rect id="sh-shd-r2" x="574" y="78"  width="112" height="30" fill="#ffffff"/>
+                  <rect x="574" y="108" width="112" height="30" fill="#ffffff"/>
+                  <rect x="574" y="138" width="112" height="30" fill="#ffffff"/>
+                  <rect id="sh-shd-r5" x="574" y="168" width="112" height="30" fill="#ffffff"/>
+                  <rect x="574" y="198" width="112" height="30" fill="#ffffff"/>
+                </g>
+                <g font-size="10.5" font-weight="700" fill="#334155" text-anchor="start">
+                  <text x="694" y="67">1</text><text x="694" y="97">2</text><text x="694" y="127">3</text>
+                  <text x="694" y="157">4</text><text x="694" y="187">5</text><text x="694" y="217">6</text>
+                </g>
+                <circle cx="590" cy="63" r="3" fill="#475569"/>
+                <circle id="sh-shd-d2" cx="590" cy="93" r="3.2" fill="#475569"/>
+                <circle cx="590" cy="123" r="3" fill="#475569"/>
+                <circle cx="590" cy="153" r="3" fill="#475569"/>
+                <circle id="sh-shd-d5" cx="590" cy="183" r="3.2" fill="#475569"/>
+                <circle cx="590" cy="213" r="3" fill="#475569"/>
+
+                <!-- Shadow pointers (always point to old blocks!) -->
+                <g fill="none" stroke-width="1.35">
+                  <polyline points="590,63 470,63 470,82.5 442,82.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                  <polyline id="sh-s2-old" points="590,93 504,93 504,136.5 442,136.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                  <polyline points="590,123 486,123 486,163.5 442,163.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                  <polyline points="590,153 522,153 522,109.5 442,109.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                  <polyline id="sh-s5-old" points="590,183 542,183 542,55.5 442,55.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                  <polyline points="590,213 456,213 456,190.5 442,190.5" stroke="#475569" marker-end="url(#sh-sl)"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="narrative-box" id="sh-note"></div>
+        </div>
+      </div>
+
+      <h3>Multiuser Shadow Paging &amp; Why It Is Rarely Used</h3>
+      <p>Although single-user shadow paging looks remarkably clean, extending it to real multiuser systems reveals serious costs:</p>
+      <ul>
+        <li><strong>Multiuser requirement:</strong> With concurrent transactions, <strong>logs and checkpoints must be incorporated</strong> into shadow paging. <span style="color:var(--muted);font-style:italic;">(Neither the slides nor the textbook explains how logs and checkpoints are integrated into multiuser shadow paging.)</span></li>
+        <li><strong>Four major drawbacks:</strong>
+          <ol>
+            <li><strong>Loss of physical locality (fragmentation):</strong> Updated database pages change location on disk, making it difficult to keep related database pages consecutive/close together without complex storage management strategies.</li>
+            <li><strong>Directory write overhead:</strong> If the directory is large, writing shadow directories to disk as transactions commit creates significant overhead.</li>
+            <li><strong>Garbage collection on commit:</strong> After a transaction commits, the old updated pages previously referenced by the shadow directory are no longer needed and must be released and added to a list of free pages for future reuse.</li>
+            <li><strong>Atomic directory migration:</strong> The operation to migrate between the current and shadow directories must be implemented as an <strong>atomic operation</strong>. <span style="color:var(--muted);font-style:italic;">(Neither source explains how this atomic switch is implemented.)</span></li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3>Side-by-Side Comparison of All Covered Noncatastrophic Recovery Techniques</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:17%;">Technique</th>
+              <th style="width:15%;">Buffer Policy</th>
+              <th style="width:14%;">Disk Update</th>
+              <th style="width:16%;">Log Entries</th>
+              <th style="width:13%;">Category</th>
+              <th>Primary Strengths &amp; Limitations</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Deferred Update</strong> (<code>RDU_M</code>)</td>
+              <td>No-Steal / No-Force</td>
+              <td>In-place (after commit)</td>
+              <td>REDO (<code>AFIM</code>) only</td>
+              <td><code>NO-UNDO / REDO</code></td>
+              <td>No rollback or cascading rollback; restricted to short txns (pinned buffers exhaust cache) and lower concurrency (strict 2PL).</td>
+            </tr>
+            <tr>
+              <td><strong>Immediate Update Variation</strong></td>
+              <td>Steal / Force</td>
+              <td>In-place (all before commit)</td>
+              <td>UNDO (<code>BFIM</code>)</td>
+              <td><code>UNDO / NO-REDO</code></td>
+              <td>No REDO needed on crash; forcing every modified page to disk before commit incurs heavy disk I/O.</td>
+            </tr>
+            <tr>
+              <td><strong>General Immediate Update</strong> (<code>RIU_M</code>)</td>
+              <td>Steal / No-Force</td>
+              <td>In-place (anytime after WAL)</td>
+              <td>UNDO (<code>BFIM</code>) + REDO (<code>AFIM</code>)</td>
+              <td><code>UNDO / REDO</code></td>
+              <td>Avoids huge buffers &amp; minimizes I/O on hot pages; most complex, <strong>most commonly used</strong> in practice.</td>
+            </tr>
+            <tr>
+              <td><strong>Shadow Paging</strong></td>
+              <td>N/A (Shadowing)</td>
+              <td>Shadowing (unused blocks)</td>
+              <td>None (single-user); logs + ckpts (multiuser)</td>
+              <td><code>NO-UNDO / NO-REDO</code></td>
+              <td>No UNDO or REDO; suffers from fragmentation, large directory overhead, garbage collection, and atomic switch requirement.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 9 ==================== -->
+    <section class="chapter" id="s9">
+      <div class="sec-header">
+        <h2>9. Database Backup &amp; Recovery from Catastrophic Failures</h2>
+        <span class="slide-pill">Slide 29</span>
+      </div>
+
+      <p>Every technique from Sections 6 through 8—deferred update, immediate update, and shadow paging—rests on one quiet assumption: the online system log or shadow directory on disk survives the failure. When a <strong>catastrophic failure</strong> such as a disk crash physically destroys the disk, those online structures vanish too, bringing us full circle to the archival backup strategy introduced in Section 1.</p>
+
+      <p>To survive catastrophic failures, the DBMS periodically performs a <strong>database backup</strong>, copying the entire database and the system log onto an inexpensive offline storage medium such as <strong>magnetic tape</strong>. To protect against site-wide disasters, backups are often moved to <strong>physically separate locations</strong>.</p>
+
+      <p>Because backing up an entire database is slow and cannot be done every few minutes, a disk crash between full backups would otherwise erase every transaction committed since the last backup. Systems avoid losing all of those updates by <strong>backing up the system log to magnetic tape at much more frequent intervals</strong> than full database backups. This is practical because the <strong>system log is substantially smaller than the database itself</strong>, and it ensures users do not lose all transactions executed since the last full database backup.</p>
+
+      <div class="callout alg">
+        <div class="callout-title">Recovery Procedure from Catastrophic Failure</div>
+        <ol style="margin-bottom:0;">
+          <li>Reload the latest full database backup copy <strong>from archival storage (magnetic tape) to disk</strong>.</li>
+          <li>Reconstruct all committed transactions executed since that full backup by <strong>redoing</strong> their operations from the backed-up copies of the system log. (A new log is started after each full database backup.)</li>
+        </ol>
+      </div>
+
+      <div class="callout err">
+        <div class="callout-title">Flagged Error on Slide 29</div>
+        <p style="margin-bottom:0;">Slide 29 reads: <em>"In case of catastrophic failure, latest backup copy can be reloaded <strong>from disk</strong>."</em> This is <strong>incorrect</strong>—in a catastrophic disk crash, the disk itself has failed. Textbook Section 22.7 gives the correct procedure: the latest backup copy is reloaded <strong>from the tape to the disk</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 10: CHEAT SHEET ==================== -->
+    <section class="chapter" id="s10">
+      <div class="sec-header">
+        <h2>10. Quick-Review Cheat Sheet</h2>
+        <span class="slide-pill">All Slides (1&ndash;30)</span>
+      </div>
+
+      <div class="cheat-grid">
+        <div class="cheat-card">
+          <h4>Core Definitions &amp; Cache Bits</h4>
+          <ul>
+            <li><strong>Recovery goal:</strong> Restore most recent consistent state before failure using the <strong>system log</strong>.</li>
+            <li><strong>Idempotence:</strong> Repeating UNDO, REDO, or entire recovery = running once (protects against crash <em>during</em> recovery).</li>
+            <li><strong>Cache directory:</strong> <code>&lt;Disk_page_address, Buffer_location, ...&gt;</code>.</li>
+            <li><strong>Dirty bit:</strong> <code>1</code> = modified (must write back before flush).</li>
+            <li><strong>Pin-unpin bit:</strong> <code>1</code> = pinned (cannot be written back yet).</li>
+            <li><strong>BFIM / AFIM:</strong> Old value (UNDO-type) / New value (REDO-type). <code>read_item</code> is UNDO-type only if cascading rollback is possible.</li>
+            <li><strong>In-place vs. Shadowing:</strong> Overwrite same block (needs log; practical) vs. new block (keeps both images; impractical).</li>
+          </ul>
+        </div>
+
+        <div class="cheat-card">
+          <h4>Buffer Policies &amp; WAL Rules</h4>
+          <ul>
+            <li><strong>No-Steal</strong> (pinned till commit) &rArr; <strong>NO-UNDO</strong>.</li>
+            <li><strong>Steal</strong> (may flush before commit) &rArr; <strong>UNDO needed</strong>.</li>
+            <li><strong>Force</strong> (all dirty pages flushed before commit) &rArr; <strong>NO-REDO</strong>.</li>
+            <li><strong>No-Force</strong> (pages may stay cached) &rArr; <strong>REDO needed</strong>.</li>
+            <li><strong>Most common in practice:</strong> <strong>Steal / No-Force</strong> (<code>UNDO/REDO</code>) &mdash; avoids huge buffers &amp; cuts I/O on hot pages.</li>
+            <li><strong>WAL (<code>UNDO/REDO</code>):</strong> (1) Force-write UNDO logs before overwriting BFIM on disk; (2) Force-write all REDO &amp; UNDO logs before completing commit.</li>
+            <li><strong>DBMS lists:</strong> Active txns; committed &amp; aborted txns since last checkpoint.</li>
+          </ul>
+        </div>
+
+        <div class="cheat-card">
+          <h4>Checkpoints, Rollback &amp; Non-DB Actions</h4>
+          <ul>
+            <li><strong>Standard Checkpoint:</strong> (1) Suspend all txns &rarr; (2) Force-write modified buffers &rarr; (3) Write <code>[checkpoint, active list]</code> &amp; force-write log &rarr; (4) Resume. Commits before checkpoint need <strong>no REDO</strong>.</li>
+            <li><strong>Fuzzy Checkpoint:</strong> Write <code>[begin_checkpoint]</code> &rarr; resume immediately &rarr; flush buffers &rarr; write <code>[end_checkpoint, ...]</code> &rarr; update on-disk valid-checkpoint pointer from previous to new.</li>
+            <li><strong>Cascading Rollback:</strong> Happens in recoverable-only schedules; prevented in practice by <strong>cascadeless</strong> or <strong>strict</strong> schedules.</li>
+            <li><strong>Non-DB Actions (reports/messages):</strong> Run as <strong>batch jobs</strong> only after commit; cancel if txn fails.</li>
+          </ul>
+        </div>
+
+        <div class="cheat-card">
+          <h4>Shadow Paging &amp; Catastrophic Recovery</h4>
+          <ul>
+            <li><strong>Shadow Paging (<code>NO-UNDO/NO-REDO</code>):</strong> Copy current dir &rarr; shadow dir on disk; writes go to unused blocks &amp; update current dir only. Crash: discard current dir, free new pages, reinstate shadow dir. Commit: discard old shadow dir.</li>
+            <li><strong>4 Drawbacks:</strong> Fragmentation, large dir write overhead, garbage collection of old pages, atomic dir migration. Multiuser needs logs &amp; checkpoints.</li>
+            <li><strong>Catastrophic Recovery:</strong> Reload full backup <strong>from tape to disk</strong> (Slide 29 says "from disk" = error!) + <strong>REDO</strong> committed txns from frequent tape log backups.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:0;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:18%;">Multiuser Algorithm</th>
+              <th style="width:18%;">Committed &lt; Ckpt</th>
+              <th style="width:34%;">Committed &gt; Ckpt (Commit List)</th>
+              <th style="width:30%;">Active at Crash (Active List)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong><code>RDU_M</code></strong><br>Deferred Update<br>(<code>NO-UNDO/REDO</code>)</td>
+              <td><span class="pill pill-none">No action</span><br>(already flushed at ckpt)</td>
+              <td><span class="pill pill-redo">REDO</span> (<code>AFIM</code>) in <strong>forward</strong> log order.<br><em>Optimization:</em> scan <strong>backward</strong> from log end with a redone-items list so each item is redone at most once.</td>
+              <td><span class="pill pill-ign">Ignore</span> (cancel &amp; resubmit). No UNDO needed (no-steal).</td>
+            </tr>
+            <tr>
+              <td><strong><code>RIU_M</code></strong><br>Immediate Update<br>(<code>UNDO/REDO</code>)</td>
+              <td><span class="pill pill-none">No action</span><br>(already flushed at ckpt)</td>
+              <td><span class="pill pill-redo">REDO</span> (<code>AFIM</code>) in <strong>forward</strong> log order (after UNDO step).</td>
+              <td><span class="pill pill-undo">UNDO</span> (<code>BFIM</code>) in <strong>reverse</strong> log order (steal policy).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 11: EXAM QUESTIONS ==================== -->
+    <section class="chapter" id="s11">
+      <div class="sec-header">
+        <h2>11. 10 Exam-Style Practice Questions</h2>
+        <span class="slide-pill">Self-Test &middot; Hidden Answers</span>
+      </div>
+
+      <div class="qa-toolbar">
+        <button type="button" class="btn primary" id="qa-show-all">Reveal All Answers</button>
+        <button type="button" class="btn" id="qa-hide-all">Hide All Answers</button>
+      </div>
+
+      <!-- Q1 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q1</span>
+          <span class="qa-question">Explain step by step why a <em>no-steal / no-force</em> buffer policy leads to <code>NO-UNDO/REDO</code>, why <em>steal / force</em> leads to <code>UNDO/NO-REDO</code>, and why most practical DBMSs use <em>steal / no-force</em>.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Buffer Policies &amp; Recovery Categories</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>No-Steal / No-Force &rarr; <code>NO-UNDO/REDO</code>:</strong> Under <em>no-steal</em>, modified pages are pinned (<code>pin-unpin bit = 1</code>) until commit, so no uncommitted transaction ever modifies the database on disk &rArr; <strong>NO-UNDO</strong>. Under <em>no-force</em>, committed pages do not have to be flushed before commit, so a crash can lose cached updates before they reach disk &rArr; <strong>REDO required</strong>.</li>
+            <li><strong>Steal / Force &rarr; <code>UNDO/NO-REDO</code>:</strong> Under <em>steal</em>, uncommitted dirty buffers may be written to disk, so a failure requires reversing them &rArr; <strong>UNDO required</strong>. Under <em>force</em>, all modified pages are written to disk before commit completes, so committed updates cannot be lost &rArr; <strong>NO-REDO</strong>.</li>
+            <li><strong>Why Steal / No-Force in practice:</strong> <em>Steal</em> avoids requiring massive buffer memory to pin all dirty pages until commit, and <em>no-force</em> reduces disk I/O by allowing heavily updated pages to remain in cache across multiple committing transactions.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q2</span>
+          <span class="qa-question">State both rules of the Write-Ahead Logging (WAL) protocol for an <code>UNDO/REDO</code> system. What specifically breaks during recovery if Rule 1 is violated, and what breaks if Rule 2 is violated?</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Write-Ahead Logging</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>Rule 1:</strong> An item's <code>BFIM</code> cannot be overwritten by its <code>AFIM</code> on disk until all UNDO-type log entries for the updating transaction (up to this point) have been force-written to disk. <em>If violated:</em> an uncommitted dirty page could overwrite disk and crash before its <code>BFIM</code> reaches the log, making UNDO impossible and leaving the database inconsistent.</li>
+            <li><strong>Rule 2:</strong> A transaction's commit operation cannot complete until all REDO-type and UNDO-type log records for that transaction have been force-written to disk. <em>If violated:</em> the transaction could commit and crash before its dirty pages or REDO log entries reach disk, making REDO impossible and losing committed updates.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q3</span>
+          <span class="qa-question">Define <em>idempotence</em> in database recovery and explain why the entire recovery process must be idempotent.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Recovery Concepts</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <p>An operation (or recovery procedure) is <strong>idempotent</strong> if executing it multiple times is equivalent to executing it once. If the system crashes <em>while recovery is running</em>, the restarted recovery process may UNDO or REDO <code>write_item</code> operations that were already performed during the interrupted attempt. Because UNDO sets an item to its <code>BFIM</code> and REDO sets it to its <code>AFIM</code> regardless of repetition, idempotence ensures that recovering from a crash during recovery produces the exact same database state as recovering with no secondary crash.</p>
+        </div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q4</span>
+          <span class="qa-question">Why is standard checkpointing unacceptable in practice, and how does fuzzy checkpointing remain safe if a crash happens mid-checkpoint?</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Checkpointing &amp; Fuzzy Checkpointing</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <p>Standard checkpointing suspends all transaction execution until every modified memory buffer is force-written to disk, causing unacceptable processing delays. <strong>Fuzzy checkpointing</strong> writes a <code>[begin_checkpoint]</code> record and immediately resumes transaction processing while flushing modified buffers in the background; when flushing finishes, it writes <code>[end_checkpoint, ...]</code>. To stay safe against a crash during flushing, the DBMS keeps an on-disk pointer to the valid checkpoint that continues pointing to the <strong>previous</strong> checkpoint until flushing finishes, switching it to the new checkpoint only afterward.</p>
+        </div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q5</span>
+          <span class="qa-question">Trace <code>RDU_M</code> (Deferred Update) on the log below (initial values: <code>A=10, B=20, C=30, D=40</code>):</span>
+<div class="qa-code">1. [start_transaction, T1]    6. [write_item, T2, B, 25]    11. [write_item, T4, B, 99]
+2. [write_item, T1, A, 15]    7. [start_transaction, T3]    12. [write_item, T4, D, 45]
+3. [commit, T1]               8. [write_item, T3, C, 35]    13. [commit, T4]
+4. [checkpoint]               9. [commit, T2]               14. [write_item, T3, A, 50]
+5. [start_transaction, T2]   10. [start_transaction, T4]    15. &lt;System crash&gt;</div>
+          <span class="qa-question">(a) Classify T<sub>1</sub>&ndash;T<sub>4</sub> and state the final values of A, B, C, D. (b) Trace the <strong>backward-scan optimization</strong> with the redone-items list.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Log Trace &mdash; Deferred Update (RDU_M)</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>(a) Classification &amp; final state:</strong> <strong>T<sub>1</sub></strong> committed before <code>[checkpoint]</code> &rarr; no action (<code>A=15</code> already flushed). <strong>T<sub>2</sub>, T<sub>4</sub></strong> committed after checkpoint &rarr; commit list (<strong>REDO</strong>). <strong>T<sub>3</sub></strong> uncommitted &rarr; active list (ignored/resubmitted; no UNDO because of no-steal). Final values: <code>A = 15, B = 99, C = 30, D = 45</code>.</li>
+            <li><strong>(b) Backward-scan trace</strong> (scanning from line 14 back to line 4; committed set <code>{T2, T4}</code>, <code>redone = {}</code>):
+              Line 14 (T<sub>3</sub>): active, skip &rarr;
+              Line 12 (T<sub>4</sub>, <code>D=45</code>): <code>D &notin; {}</code> &rarr; <strong>REDO <code>D := 45</code></strong>, <code>redone = {D}</code> &rarr;
+              Line 11 (T<sub>4</sub>, <code>B=99</code>): <code>B &notin; {D}</code> &rarr; <strong>REDO <code>B := 99</code></strong>, <code>redone = {D, B}</code> &rarr;
+              Line 8 (T<sub>3</sub>): active, skip &rarr;
+              Line 6 (T<sub>2</sub>, <code>B=25</code>): <code>B &isin; {D, B}</code> &rarr; <strong>skip</strong> (already recovered to 99) &rarr;
+              Stop at Line 4 (<code>[checkpoint]</code>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q6 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q6</span>
+          <span class="qa-question">Trace <code>RIU_M</code> (Immediate Update, strict 2PL + checkpoints) on the log below (entries are <code>[write_item, T, item, BFIM, AFIM]</code>; initial values: <code>X=5, Y=10, Z=15</code>):</span>
+<div class="qa-code">1. [start_transaction, T1]     6. [checkpoint, {T2}]           11. [start_transaction, T4]
+2. [write_item, T1, X, 5, 12]  7. [start_transaction, T3]      12. [write_item, T4, X, 12, 99]
+3. [commit, T1]                8. [write_item, T3, Z, 15, 30]  13. &lt;System crash&gt;
+4. [start_transaction, T2]     9. [write_item, T2, Y, 20, 25]
+5. [write_item, T2, Y, 10, 20] 10. [commit, T3]</div>
+          <span class="qa-question">List the exact UNDO operations (in order), the exact REDO operations (in order), and the final consistent values of X, Y, Z.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Log Trace &mdash; Immediate Update (RIU_M)</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>Lists:</strong> Committed before checkpoint = <code>{T1}</code> (skip). Committed since checkpoint = <code>{T3}</code>. Active at crash = <code>{T2, T4}</code> (T<sub>2</sub> was active at checkpoint and never committed).</li>
+            <li><strong>Step 1 &mdash; UNDO active txns in reverse log order:</strong> (1) Line 12: <code>X := 12</code>; (2) Line 9: <code>Y := 20</code>; (3) Line 5: <code>Y := 10</code>. <em>(Reverse order is essential: forward order would end at <code>Y = 20</code>.)</em></li>
+            <li><strong>Step 2 &mdash; REDO committed txns (since checkpoint) in forward log order:</strong> (1) Line 8: <code>Z := 30</code>.</li>
+            <li><strong>Final consistent values:</strong> <code>X = 12, Y = 10, Z = 30</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q7 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q7</span>
+          <span class="qa-question">In a system ensuring recoverable schedules only (initial values: <code>A=100, B=200, C=300</code>), T<sub>1</sub> fails at line 9:</span>
+<div class="qa-code">1. [start_transaction, T1]       4. [read_item, T2, A]            7. [read_item, T3, B]
+2. [write_item, T1, A, 100, 150] 5. [write_item, T2, B, 200, 250] 8. [write_item, T3, C, 300, 350]
+3. [start_transaction, T2]       6. [start_transaction, T3]       9. &lt;T1 fails and aborts&gt;</div>
+          <span class="qa-question">Which transactions must be rolled back, in what order are the writes undone, what are the final values, and why are <code>read_item</code> entries treated as UNDO-type entries here?</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Log Trace &mdash; Cascading Rollback</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <p><strong>T<sub>1</sub>, T<sub>2</sub>, and T<sub>3</sub></strong> must all roll back: T<sub>1</sub> failed; T<sub>2</sub> read <code>A</code> written by T<sub>1</sub>; and T<sub>3</sub> read <code>B</code> written by T<sub>2</sub> (cascading rollback). Writes are undone in reverse order: Line 8 (<code>C := 300</code>), Line 5 (<code>B := 200</code>), Line 2 (<code>A := 100</code>), restoring <code>A=100, B=200, C=300</code>. Even though <code>read_item</code> operations are not themselves undone, they are classified as UNDO-type entries because the recovery manager must inspect them to detect which other transactions read uncommitted values and must also be rolled back.</p>
+        </div>
+      </div>
+
+      <!-- Q8 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q8</span>
+          <span class="qa-question">Given checkpoint at <code>t<sub>1</sub></code> and crash at <code>t<sub>2</sub></code>: T<sub>1</sub> starts and commits before <code>t<sub>1</sub></code>; T<sub>2</sub> starts before <code>t<sub>1</sub></code> and commits between <code>t<sub>1</sub></code> and <code>t<sub>2</sub></code>; T<sub>3</sub> starts before <code>t<sub>1</sub></code> and is active at <code>t<sub>2</sub></code>; T<sub>4</sub> starts after <code>t<sub>1</sub></code> and commits before <code>t<sub>2</sub></code>; T<sub>5</sub> starts after <code>t<sub>1</sub></code> and is active at <code>t<sub>2</sub></code>. Compare the recovery actions for T<sub>1</sub>&ndash;T<sub>5</sub> under <code>RDU_M</code> vs. <code>RIU_M</code>.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Timeline Comparison (RDU_M vs. RIU_M)</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <div class="table-wrap" style="margin:0;">
+            <table>
+              <thead><tr><th>Transaction</th><th><code>RDU_M</code> (<code>NO-UNDO/REDO</code>)</th><th><code>RIU_M</code> (<code>UNDO/REDO</code>)</th></tr></thead>
+              <tbody>
+                <tr><td><strong>T<sub>1</sub></strong></td><td>No action (committed before <code>t<sub>1</sub></code>)</td><td>No action (committed before <code>t<sub>1</sub></code>)</td></tr>
+                <tr><td><strong>T<sub>2</sub></strong></td><td><strong>REDO</strong> (committed after <code>t<sub>1</sub></code>)</td><td><strong>REDO</strong> (committed after <code>t<sub>1</sub></code>)</td></tr>
+                <tr><td><strong>T<sub>3</sub></strong></td><td><strong>Ignore</strong> / resubmit (active; no-steal)</td><td><strong>UNDO</strong> in reverse order (active; steal)</td></tr>
+                <tr><td><strong>T<sub>4</sub></strong></td><td><strong>REDO</strong> (committed after <code>t<sub>1</sub></code>)</td><td><strong>REDO</strong> (committed after <code>t<sub>1</sub></code>)</td></tr>
+                <tr><td><strong>T<sub>5</sub></strong></td><td><strong>Ignore</strong> / resubmit (active; no-steal)</td><td><strong>UNDO</strong> in reverse order (active; steal)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q9 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q9</span>
+          <span class="qa-question">A single-user database using shadow paging has 4 pages (<code>P1</code>&ndash;<code>P4</code>). A transaction updates <code>P1</code> and <code>P3</code>. (a) Describe the shadow directory, current directory, and disk state before commit. (b) Explain crash recovery and why it is <code>NO-UNDO/NO-REDO</code>. (c) List all four drawbacks of shadow paging.</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Shadow Paging</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>(a) State before commit:</strong> Unmodified pages <code>P2</code> and <code>P4</code> are shared by both directories. New copies <code>P1 (new)</code> and <code>P3 (new)</code> are written to unused disk blocks; the <strong>current directory</strong> entries 1 &amp; 3 point to them, while the unmodified <strong>shadow directory</strong> entries 1 &amp; 3 still point to <code>P1 (old)</code> and <code>P3 (old)</code>.</li>
+            <li><strong>(b) Crash recovery:</strong> Discard the current directory, free <code>P1 (new)</code> &amp; <code>P3 (new)</code>, and reinstate the shadow directory. It is <code>NO-UNDO/NO-REDO</code> because reinstating the shadow directory restores pre-transaction pages without undoing writes, and committed pages are already on disk before commit so no REDO is needed.</li>
+            <li><strong>(c) Four drawbacks:</strong> (1) Updated pages change disk locations, hurting consecutive clustering; (2) large shadow directories incur high write overhead on commit; (3) garbage collection is required on commit to release old replaced pages into a free-page list; (4) migrating between current and shadow directories must be atomic.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Q10 -->
+      <div class="qa-card">
+        <div class="qa-head">
+          <span class="qa-num">Q10</span>
+          <span class="qa-question">(a) How does a DBMS handle transaction actions that do not affect the database, such as generating and printing reports? (b) In catastrophic failure recovery, why is the system log backed up more frequently than the full database, and what are the recovery steps?</span>
+        </div>
+        <div class="qa-actions">
+          <span style="font-size:12.5px;color:var(--muted);">Topic: Non-DB Actions &amp; Catastrophic Recovery</span>
+          <button type="button" class="btn qa-toggle">Reveal Answer</button>
+        </div>
+        <div class="qa-answer">
+          <ul>
+            <li><strong>(a) Non-DB actions:</strong> Report-generating commands are issued as <strong>batch jobs</strong> that execute <strong>only after</strong> the transaction reaches its commit point; if the transaction fails beforehand, the batch jobs are <strong>canceled</strong>.</li>
+            <li><strong>(b) Catastrophic recovery:</strong> Because the system log is substantially smaller than the entire database, backing it up frequently to magnetic tape is inexpensive and prevents losing all committed transactions executed since the last full backup. To recover: (1) reload the latest full database backup <strong>from magnetic tape to disk</strong>, and (2) <strong>REDO</strong> all committed transactions recorded in the backed-up copies of the system log.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ========== SIDEBAR & PROGRESS BAR ========== */
+  const sidebar = document.getElementById("sidebar");
+  const menuToggle = document.getElementById("menu-toggle");
+  const navLinks = Array.from(document.querySelectorAll("#side-nav a"));
+  const sections = Array.from(document.querySelectorAll("section.chapter"));
+  const progressBar = document.getElementById("progress-bar");
+
+  menuToggle.addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+  });
+  navLinks.forEach((a) => {
+    a.addEventListener("click", () => {
+      sidebar.classList.remove("open");
+    });
+  });
+
+  function updateProgress() {
+    const scrollTop = window.scrollY;
+    const docH = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = docH > 0 ? Math.min(100, Math.max(0, (scrollTop / docH) * 100)) : 0;
+    progressBar.style.width = pct.toFixed(1) + "%";
+  }
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  updateProgress();
+
+  if ("IntersectionObserver" in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const id = entry.target.id;
+            navLinks.forEach((a) => {
+              a.classList.toggle("active", a.getAttribute("href") === "#" + id);
+            });
+          }
+        });
+      },
+      { rootMargin: "-18% 0px -70% 0px", threshold: 0 }
+    );
+    sections.forEach((s) => obs.observe(s));
+  }
+
+  /* ========== WIDGET 1: BUFFER POLICY EXPLORER ========== */
+  let policySteal = true;
+  let policyForce = false;
+
+  const btnNoSteal = document.getElementById("btn-nosteal");
+  const btnSteal = document.getElementById("btn-steal");
+  const btnForce = document.getElementById("btn-force");
+  const btnNoForce = document.getElementById("btn-noforce");
+  const polCat = document.getElementById("pol-cat");
+  const polUndo = document.getElementById("pol-undo");
+  const polRedo = document.getElementById("pol-redo");
+  const polExplain = document.getElementById("pol-explain");
+
+  function renderPolicy() {
+    btnNoSteal.classList.toggle("active", !policySteal);
+    btnSteal.classList.toggle("active", policySteal);
+    btnForce.classList.toggle("active", policyForce);
+    btnNoForce.classList.toggle("active", !policyForce);
+
+    const undoStr = policySteal ? "UNDO" : "NO-UNDO";
+    const redoStr = policyForce ? "NO-REDO" : "REDO";
+    polCat.textContent = undoStr + " / " + redoStr;
+    polUndo.textContent = policySteal ? "Yes (BFIM required)" : "No (pages pinned)";
+    polRedo.textContent = policyForce ? "No (flushed before commit)" : "Yes (AFIM required)";
+
+    const step1 = policySteal
+      ? "<strong>Steal &rArr; UNDO needed:</strong> The buffer manager may flush a dirty page before its transaction commits; if that transaction fails, its uncommitted writes on disk must be reversed using <code>BFIM</code> log entries (force-written via WAL first)."
+      : "<strong>No-Steal &rArr; NO-UNDO:</strong> Modified pages are pinned (<code>pin-unpin bit = 1</code>) until commit, so an uncommitted transaction never writes to disk and never needs rollback.";
+
+    const step2 = policyForce
+      ? "<strong>Force &rArr; NO-REDO:</strong> Every page updated by a transaction is immediately written to disk before commit completes, so committed updates cannot be lost in a crash."
+      : "<strong>No-Force &rArr; REDO needed:</strong> Updated pages may remain in volatile cache after commit; a crash before they are flushed requires reapplying <code>AFIM</code> values from the log.";
+
+    let matchNote = "";
+    if (!policySteal && !policyForce) {
+      matchNote = "<strong>Slide match:</strong> <em>Deferred Update (<code>RDU_M</code>)</em> &mdash; simple recovery, but pinning buffers until commit limits it to short transactions modifying few items.";
+    } else if (policySteal && policyForce) {
+      matchNote = "<strong>Slide match:</strong> <em>Immediate Update Variation (<code>UNDO/NO-REDO</code>)</em> &mdash; eliminates REDO, but forcing every modified page to disk at commit increases disk I/O.";
+    } else if (policySteal && !policyForce) {
+      matchNote = "<strong>Slide match:</strong> <em>General Immediate Update (<code>RIU_M</code>)</em> &mdash; most complex, yet <strong>most commonly used in practice</strong> (avoids huge pinned buffers and cuts disk I/O on heavily updated pages).";
+    } else {
+      matchNote = "<strong>Scope note:</strong> Combining No-Steal + Force logically yields <code>NO-UNDO/NO-REDO</code>, though the slides do not present a log-based algorithm for this combination (they cover No-Steal/No-Force, Steal/Force, Steal/No-Force, and non-log Shadow Paging).";
+    }
+
+    polExplain.innerHTML = step1 + "<br>" + step2 + "<br>" + matchNote;
+  }
+
+  btnNoSteal.addEventListener("click", () => { policySteal = false; renderPolicy(); });
+  btnSteal.addEventListener("click", () => { policySteal = true; renderPolicy(); });
+  btnForce.addEventListener("click", () => { policyForce = true; renderPolicy(); });
+  btnNoForce.addEventListener("click", () => { policyForce = false; renderPolicy(); });
+  renderPolicy();
+
+  /* ========== WIDGET 2: CASCADING ROLLBACK STEPPER (SLIDE 15) ========== */
+  const casLogEntries = [
+    { ln: 1,  text: "[start_transaction, T3]", x: 58 },
+    { ln: 2,  text: "[read_item, T3, C]", x: 108 },
+    { ln: 3,  text: "[write_item, T3, B, 15, 12]", x: 172, star: "*" },
+    { ln: 4,  text: "[start_transaction, T2]", x: 222 },
+    { ln: 5,  text: "[read_item, T2, B]", x: 274 },
+    { ln: 6,  text: "[write_item, T2, B, 12, 18]", x: 338, star: "**" },
+    { ln: 7,  text: "[start_transaction, T1]", x: 382 },
+    { ln: 8,  text: "[read_item, T1, A]", x: 430 },
+    { ln: 9,  text: "[read_item, T1, D]", x: 488 },
+    { ln: 10, text: "[write_item, T1, D, 20, 25]", x: 548 },
+    { ln: 11, text: "[read_item, T2, D]", x: 598 },
+    { ln: 12, text: "[write_item, T2, D, 25, 26]", x: 664, star: "**" },
+    { ln: 13, text: "[read_item, T3, A]", x: 712 },
+    { ln: 14, text: "--- System crash ---", x: 744, crash: true }
+  ];
+
+  const casSteps = [
+    { cur: -1, cursorX: 40,  db: { A:30, B:15, C:40, D:20 }, changed: null, mode: "init", undone: [],
+      note: "<strong>Initial state:</strong> <code>A=30, B=15, C=40, D=20</code>. Click <em>Next</em> to step through normal execution, the crash, and cascading rollback." },
+    { cur: 0,  cursorX: 58,  db: { A:30, B:15, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>3</sub></code> begins execution." },
+    { cur: 1,  cursorX: 108, db: { A:30, B:15, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>3</sub></code> reads <code>C = 40</code>. Because cascading rollback is possible, <code>read_item</code> is logged." },
+    { cur: 2,  cursorX: 172, db: { A:30, B:12, C:40, D:20 }, changed: "B",  mode: "exec", undone: [],
+      note: "<code>T<sub>3</sub></code> updates <code>B: 15 &rarr; 12</code> (logging BFIM=15, AFIM=12). <code>T<sub>3</sub></code> has NOT committed." },
+    { cur: 3,  cursorX: 222, db: { A:30, B:12, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>2</sub></code> begins execution." },
+    { cur: 4,  cursorX: 274, db: { A:30, B:12, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<strong>Dirty read!</strong> <code>T<sub>2</sub></code> reads <code>B = 12</code>—the uncommitted value written by <code>T<sub>3</sub></code>. Recording <code>[read_item, T2, B]</code> lets recovery detect this dependency later." },
+    { cur: 5,  cursorX: 338, db: { A:30, B:18, C:40, D:20 }, changed: "B",  mode: "exec", undone: [],
+      note: "<code>T<sub>2</sub></code> updates <code>B: 12 &rarr; 18</code> (BFIM=12, AFIM=18)." },
+    { cur: 6,  cursorX: 382, db: { A:30, B:18, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>1</sub></code> begins execution." },
+    { cur: 7,  cursorX: 430, db: { A:30, B:18, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>1</sub></code> reads <code>A = 30</code>." },
+    { cur: 8,  cursorX: 488, db: { A:30, B:18, C:40, D:20 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>1</sub></code> reads <code>D = 20</code>." },
+    { cur: 9,  cursorX: 548, db: { A:30, B:18, C:40, D:25 }, changed: "D",  mode: "exec", undone: [],
+      note: "<code>T<sub>1</sub></code> updates <code>D: 20 &rarr; 25</code> (BFIM=20, AFIM=25)." },
+    { cur: 10, cursorX: 598, db: { A:30, B:18, C:40, D:25 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>2</sub></code> reads <code>D = 25</code>." },
+    { cur: 11, cursorX: 664, db: { A:30, B:18, C:40, D:26 }, changed: "D",  mode: "exec", undone: [],
+      note: "<code>T<sub>2</sub></code> updates <code>D: 25 &rarr; 26</code> (BFIM=25, AFIM=26)." },
+    { cur: 12, cursorX: 712, db: { A:30, B:18, C:40, D:26 }, changed: null, mode: "exec", undone: [],
+      note: "<code>T<sub>3</sub></code> reads <code>A = 30</code>." },
+    { cur: 13, cursorX: 744, db: { A:30, B:18, C:40, D:26 }, changed: null, mode: "crash", undone: [],
+      note: "<strong>System crash!</strong> <code>T<sub>3</sub></code> never reached commit and must be rolled back (<code>*</code>). Scanning the log shows <code>T<sub>2</sub></code> read <code>B</code> written by <code>T<sub>3</sub></code>, so <code>T<sub>2</sub></code> must also cascade-rollback (<code>**</code>)." },
+    { cur: 11, cursorX: 664, db: { A:30, B:18, C:40, D:25 }, changed: "D",  mode: "undo", undone: [11],
+      note: "<strong>Rollback (reverse order) 1/3:</strong> Undo <code>[write_item, T2, D, 25, 26]</code> (<code>**</code>) &rarr; restore <code>D</code> to its BFIM <code>25</code>." },
+    { cur: 5,  cursorX: 338, db: { A:30, B:12, C:40, D:25 }, changed: "B",  mode: "undo", undone: [11, 5],
+      note: "<strong>Rollback (reverse order) 2/3:</strong> Undo <code>[write_item, T2, B, 12, 18]</code> (<code>**</code>) &rarr; restore <code>B</code> to its BFIM <code>12</code>." },
+    { cur: 2,  cursorX: 172, db: { A:30, B:15, C:40, D:25 }, changed: "B",  mode: "undo", undone: [11, 5, 2],
+      note: "<strong>Rollback (reverse order) 3/3:</strong> Undo <code>[write_item, T3, B, 15, 12]</code> (<code>*</code>) &rarr; restore <code>B</code> to its original BFIM <code>15</code>. Only <code>write_item</code> entries were undone. (See flagged note below regarding <code>T<sub>1</sub></code>.)" }
+  ];
+
+  let casIdx = 0;
+  const casLogEl = document.getElementById("cas-log");
+  const casDbEl = document.getElementById("cas-db");
+  const casNoteEl = document.getElementById("cas-note");
+  const casCounter = document.getElementById("cas-counter");
+  const casCursor = document.getElementById("cas-cursor");
+  const casPrev = document.getElementById("cas-prev");
+  const casNext = document.getElementById("cas-next");
+  const casReset = document.getElementById("cas-reset");
+
+  function renderCas() {
+    const s = casSteps[casIdx];
+    casCounter.textContent = "Step " + casIdx + " / " + (casSteps.length - 1);
+    casPrev.disabled = casIdx === 0;
+    casNext.disabled = casIdx === casSteps.length - 1;
+
+    casCursor.setAttribute("x1", s.cursorX);
+    casCursor.setAttribute("x2", s.cursorX);
+    casCursor.setAttribute("opacity", casIdx === 0 ? "0.2" : "0.9");
+    casCursor.setAttribute("stroke", s.mode === "undo" || s.mode === "crash" ? "#dc2626" : "#1d4ed8");
+
+    casLogEl.innerHTML = casLogEntries
+      .map((e, i) => {
+        if (e.crash) {
+          const cls = s.cur === i ? "log-row crash current" : "log-row crash";
+          return '<div class="' + cls + '">' + e.text + "</div>";
+        }
+        let cls = "log-row";
+        if (s.undone.includes(i)) cls += " undone";
+        if (s.cur === i) cls += " current";
+        let tag = "";
+        if (s.undone.includes(i)) {
+          tag = '<span class="log-tag tag-undo">UNDONE ' + (e.star || "") + "</span>";
+        } else if (e.star) {
+          tag = '<span class="log-tag tag-star">' + e.star + "</span>";
+        }
+        return '<div class="' + cls + '"><span class="ln">' + e.ln + "</span><span>" + e.text + "</span>" + tag + "</div>";
+      })
+      .join("");
+
+    Array.from(casDbEl.querySelectorAll(".db-cell")).forEach((cell) => {
+      const k = cell.getAttribute("data-k");
+      cell.querySelector(".v").textContent = s.db[k];
+      cell.classList.remove("changed", "restored");
+      if (s.changed === k) {
+        cell.classList.add(s.mode === "undo" ? "restored" : "changed");
+      }
+    });
+
+    casNoteEl.innerHTML = s.note;
+  }
+
+  casPrev.addEventListener("click", () => { if (casIdx > 0) { casIdx--; renderCas(); } });
+  casNext.addEventListener("click", () => { if (casIdx < casSteps.length - 1) { casIdx++; renderCas(); } });
+  casReset.addEventListener("click", () => { casIdx = 0; renderCas(); });
+  renderCas();
+
+  /* ========== WIDGET 3: RDU_M TIMELINE STEPPER (SLIDE 20) ========== */
+  const tl1Steps = [
+    { y: null, note: "<strong>Overview:</strong> Checkpoint occurred at <code>t<sub>1</sub></code> and system crash at <code>t<sub>2</sub></code>. Step through <code>T<sub>1</sub></code>&ndash;<code>T<sub>5</sub></code> to see what <code>RDU_M</code> does for each transaction." },
+    { y: 26,   note: "<strong>T<sub>1</sub> &rarr; No REDO:</strong> Committed <em>before</em> checkpoint <code>t<sub>1</sub></code>. All of <code>T<sub>1</sub></code>'s modified buffers were already force-written to disk during the checkpoint at <code>t<sub>1</sub></code>." },
+    { y: 56,   note: "<strong>T<sub>2</sub> &rarr; REDO:</strong> Started and committed <em>after</em> checkpoint <code>t<sub>1</sub></code>. Its log entries were force-written before commit, but its database writes may not have reached disk before <code>t<sub>2</sub></code>." },
+    { y: 86,   note: "<strong>T<sub>3</sub> &rarr; REDO:</strong> Started before <code>t<sub>1</sub></code>, but committed <em>after</em> <code>t<sub>1</sub></code> (before <code>t<sub>2</sub></code>). Because it was still active at checkpoint <code>t<sub>1</sub></code>, its committed writes must be redone from the log." },
+    { y: 116,  note: "<strong>T<sub>4</sub> &rarr; Ignore (cancel &amp; resubmit):</strong> Started before <code>t<sub>1</sub></code> and never committed before <code>t<sub>2</sub></code>. Under deferred update's <strong>no-steal</strong> policy, none of its writes touched disk, so no UNDO is needed." },
+    { y: 146,  note: "<strong>T<sub>5</sub> &rarr; Ignore (cancel &amp; resubmit):</strong> Started after <code>t<sub>1</sub></code> and never committed before <code>t<sub>2</sub></code>. Effectively canceled with zero disk changes; must be resubmitted." }
+  ];
+
+  let tl1Idx = 0;
+  const tl1Hl = document.getElementById("tl1-hl");
+  const tl1Note = document.getElementById("tl1-note");
+  const tl1Counter = document.getElementById("tl1-counter");
+  const tl1Prev = document.getElementById("tl1-prev");
+  const tl1Next = document.getElementById("tl1-next");
+  const tl1Reset = document.getElementById("tl1-reset");
+
+  function renderTl1() {
+    const s = tl1Steps[tl1Idx];
+    tl1Counter.textContent = "Step " + tl1Idx + " / " + (tl1Steps.length - 1);
+    tl1Prev.disabled = tl1Idx === 0;
+    tl1Next.disabled = tl1Idx === tl1Steps.length - 1;
+    if (s.y === null) {
+      tl1Hl.setAttribute("opacity", "0");
+    } else {
+      tl1Hl.setAttribute("y", s.y);
+      tl1Hl.setAttribute("opacity", "1");
+    }
+    tl1Note.innerHTML = s.note;
+  }
+
+  tl1Prev.addEventListener("click", () => { if (tl1Idx > 0) { tl1Idx--; renderTl1(); } });
+  tl1Next.addEventListener("click", () => { if (tl1Idx < tl1Steps.length - 1) { tl1Idx++; renderTl1(); } });
+  tl1Reset.addEventListener("click", () => { tl1Idx = 0; renderTl1(); });
+  renderTl1();
+
+  /* ========== WIDGET 4: RDU_M LOG RECOVERY STEPPER (SLIDE 22) ========== */
+  const rduLogLines = [
+    { ln: 1,  text: "[start_transaction, T1]" },
+    { ln: 2,  text: "[write_item, T1, D, 20]" },
+    { ln: 3,  text: "[commit, T1]" },
+    { ln: 4,  text: "[checkpoint]" },
+    { ln: 5,  text: "[start_transaction, T4]" },
+    { ln: 6,  text: "[write_item, T4, B, 15]" },
+    { ln: 7,  text: "[write_item, T4, A, 20]" },
+    { ln: 8,  text: "[commit, T4]" },
+    { ln: 9,  text: "[start_transaction, T2]" },
+    { ln: 10, text: "[write_item, T2, B, 12]" },
+    { ln: 11, text: "[start_transaction, T3]" },
+    { ln: 12, text: "[write_item, T3, A, 30]" },
+    { ln: 13, text: "[write_item, T2, D, 25]" },
+    { ln: 14, text: "--- System crash ---", crash: true }
+  ];
+
+  const rduFwdSteps = [
+    { cur: 13, db: { A:"orig", B:"orig", C:"orig", D:"20" }, changed: null, redone: [], skipped: [],
+      lists: "<strong>Commit list (since ckpt):</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 }<br><strong>Pre-ckpt committed:</strong> { T1 } (already on disk at line 4)",
+      note: "<strong>Crash detected (Forward RDU_M):</strong> <code>T<sub>1</sub></code> committed before <code>[checkpoint]</code> so <code>D = 20</code> is already on disk. We scan forward from <code>[checkpoint]</code> (line 4) and REDO committed transactions (<code>T<sub>4</sub></code>) in log order." },
+    { cur: 5,  db: { A:"orig", B:"15", C:"orig", D:"20" }, changed: "B", redone: [5], skipped: [],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 }",
+      note: "<strong>Line 6 &rarr; REDO:</strong> <code>T<sub>4</sub></code> is in the commit list. Execute <code>REDO([write_item, T4, B, 15])</code> &rarr; set <code>B := 15</code>." },
+    { cur: 6,  db: { A:"20", B:"15", C:"orig", D:"20" }, changed: "A", redone: [5, 6], skipped: [],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 }",
+      note: "<strong>Line 7 &rarr; REDO:</strong> <code>T<sub>4</sub></code> is in the commit list. Execute <code>REDO([write_item, T4, A, 20])</code> &rarr; set <code>A := 20</code>." },
+    { cur: 9,  db: { A:"20", B:"15", C:"orig", D:"20" }, changed: null, redone: [5, 6], skipped: [9],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 }",
+      note: "<strong>Line 10 &rarr; Ignore:</strong> <code>T<sub>2</sub></code> is active (did not commit). Under no-steal, <code>B = 12</code> never reached disk." },
+    { cur: 11, db: { A:"20", B:"15", C:"orig", D:"20" }, changed: null, redone: [5, 6], skipped: [9, 11],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 }",
+      note: "<strong>Line 12 &rarr; Ignore:</strong> <code>T<sub>3</sub></code> is active (did not commit). Its write <code>A = 30</code> never reached disk." },
+    { cur: 12, db: { A:"20", B:"15", C:"orig", D:"20" }, changed: null, redone: [5, 6], skipped: [9, 11, 12],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 } (resubmit both)",
+      note: "<strong>Line 13 &rarr; Ignore &amp; Done:</strong> <code>T<sub>2</sub></code> is active, so <code>D = 25</code> is ignored. Recovery finishes with <code>A=20, B=15, C=orig, D=20</code>; <code>T<sub>2</sub></code> and <code>T<sub>3</sub></code> must be resubmitted." }
+  ];
+
+  const rduBwdSteps = [
+    { cur: 13, db: { A:"orig", B:"orig", C:"orig", D:"20" }, changed: null, redone: [], skipped: [],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Active list:</strong> { T2, T3 } &nbsp;|&nbsp; <strong>Redone items:</strong> { }",
+      note: "<strong>Crash detected (Backward Optimization):</strong> Start from the end of the log and move backward to <code>[checkpoint]</code>, maintaining a <em>list of redone items</em> so each item is redone at most once." },
+    { cur: 12, db: { A:"orig", B:"orig", C:"orig", D:"20" }, changed: null, redone: [], skipped: [12],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { }",
+      note: "<strong>Line 13 &rarr; Skip:</strong> <code>T<sub>2</sub></code> is uncommitted (active)." },
+    { cur: 11, db: { A:"orig", B:"orig", C:"orig", D:"20" }, changed: null, redone: [], skipped: [12, 11],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { }",
+      note: "<strong>Line 12 &rarr; Skip:</strong> <code>T<sub>3</sub></code> is uncommitted (active)." },
+    { cur: 9,  db: { A:"orig", B:"orig", C:"orig", D:"20" }, changed: null, redone: [], skipped: [12, 11, 9],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { }",
+      note: "<strong>Line 10 &rarr; Skip:</strong> <code>T<sub>2</sub></code> is uncommitted (active)." },
+    { cur: 6,  db: { A:"20", B:"orig", C:"orig", D:"20" }, changed: "A", redone: [6], skipped: [12, 11, 9],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { A }",
+      note: "<strong>Line 7 &rarr; REDO:</strong> <code>T<sub>4</sub></code> is committed and <code>A</code> is not in the redone list &rarr; set <code>A := 20</code> and add <code>A</code> to the redone list." },
+    { cur: 5,  db: { A:"20", B:"15", C:"orig", D:"20" }, changed: "B", redone: [6, 5], skipped: [12, 11, 9],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { A, B }",
+      note: "<strong>Line 6 &rarr; REDO:</strong> <code>T<sub>4</sub></code> is committed and <code>B</code> is not in the redone list &rarr; set <code>B := 15</code> and add <code>B</code> to the redone list." },
+    { cur: 3,  db: { A:"20", B:"15", C:"orig", D:"20" }, changed: null, redone: [6, 5], skipped: [12, 11, 9],
+      lists: "<strong>Commit list:</strong> { T4 } &nbsp;|&nbsp; <strong>Redone items:</strong> { A, B }",
+      note: "<strong>Line 4 (<code>[checkpoint]</code>) &rarr; Stop:</strong> Any writes before the checkpoint (<code>T<sub>1</sub></code>) are already on disk. Recovery complete! (If another committed txn had written <code>A</code> or <code>B</code> earlier after the checkpoint, it would have been skipped because <code>A, B</code> are already in the redone list.)" }
+  ];
+
+  let rduMode = "fwd";
+  let rduIdx = 0;
+  const rduLogEl = document.getElementById("rdu-log");
+  const rduDbEl = document.getElementById("rdu-db");
+  const rduListsEl = document.getElementById("rdu-lists");
+  const rduNoteEl = document.getElementById("rdu-note");
+  const rduCounter = document.getElementById("rdu-counter");
+  const rduPrev = document.getElementById("rdu-prev");
+  const rduNext = document.getElementById("rdu-next");
+  const rduReset = document.getElementById("rdu-reset");
+  const rduBtnFwd = document.getElementById("rdu-mode-fwd");
+  const rduBtnBwd = document.getElementById("rdu-mode-bwd");
+
+  function renderRdu() {
+    const steps = rduMode === "fwd" ? rduFwdSteps : rduBwdSteps;
+    const s = steps[rduIdx];
+    rduBtnFwd.classList.toggle("active", rduMode === "fwd");
+    rduBtnBwd.classList.toggle("active", rduMode === "bwd");
+    rduCounter.textContent = "Step " + rduIdx + " / " + (steps.length - 1);
+    rduPrev.disabled = rduIdx === 0;
+    rduNext.disabled = rduIdx === steps.length - 1;
+
+    rduLogEl.innerHTML = rduLogLines
+      .map((e, i) => {
+        if (e.crash) {
+          return '<div class="log-row crash' + (s.cur === i ? " current" : "") + '">' + e.text + "</div>";
+        }
+        let cls = "log-row";
+        let tag = "";
+        if (s.redone.includes(i)) {
+          cls += " redone";
+          tag = '<span class="log-tag tag-redo">REDONE</span>';
+        } else if (s.skipped.includes(i)) {
+          cls += " skipped";
+          tag = '<span class="log-tag tag-skip">IGNORED</span>';
+        } else if (i === 1) {
+          tag = '<span class="log-tag tag-skip">ON DISK</span>';
+        }
+        if (s.cur === i) cls += " current";
+        return '<div class="' + cls + '"><span class="ln">' + e.ln + "</span><span>" + e.text + "</span>" + tag + "</div>";
+      })
+      .join("");
+
+    Array.from(rduDbEl.querySelectorAll(".db-cell")).forEach((cell) => {
+      const k = cell.getAttribute("data-k");
+      cell.querySelector(".v").textContent = s.db[k];
+      cell.classList.remove("applied");
+      if (s.changed === k) cell.classList.add("applied");
+    });
+
+    rduListsEl.innerHTML = s.lists;
+    rduNoteEl.innerHTML = s.note;
+  }
+
+  rduBtnFwd.addEventListener("click", () => { rduMode = "fwd"; rduIdx = 0; renderRdu(); });
+  rduBtnBwd.addEventListener("click", () => { rduMode = "bwd"; rduIdx = 0; renderRdu(); });
+  rduPrev.addEventListener("click", () => { if (rduIdx > 0) { rduIdx--; renderRdu(); } });
+  rduNext.addEventListener("click", () => {
+    const len = (rduMode === "fwd" ? rduFwdSteps : rduBwdSteps).length;
+    if (rduIdx < len - 1) { rduIdx++; renderRdu(); }
+  });
+  rduReset.addEventListener("click", () => { rduIdx = 0; renderRdu(); });
+  renderRdu();
+
+  /* ========== WIDGET 5: RDU_M vs RIU_M COMPARISON STEPPER ========== */
+  const cmpData = [
+    { tx: "T₁", y: 14,
+      rdu: '<span class="pill pill-none">No action</span> Committed before checkpoint <code>t<sub>1</sub></code>; all its updates were already flushed to disk at <code>t<sub>1</sub></code>.',
+      riu: '<span class="pill pill-none">No action</span> Same as <code>RDU_M</code>: committed before <code>t<sub>1</sub></code>, so all modified buffers reached disk at the checkpoint.' },
+    { tx: "T₂", y: 38,
+      rdu: '<span class="pill pill-redo">REDO</span> Committed after <code>t<sub>1</sub></code>; replay its writes in forward log order using <code>AFIM</code>.',
+      riu: '<span class="pill pill-redo">REDO</span> Same as <code>RDU_M</code>: committed after <code>t<sub>1</sub></code> under <code>no-force</code>, so replay writes in forward log order (after the UNDO pass).' },
+    { tx: "T₃", y: 62,
+      rdu: '<span class="pill pill-redo">REDO</span> Started before <code>t<sub>1</sub></code>, committed after <code>t<sub>1</sub></code>; must redo its writes from the log.',
+      riu: '<span class="pill pill-redo">REDO</span> Same as <code>RDU_M</code>: committed after <code>t<sub>1</sub></code>, so redo its writes in forward log order.' },
+    { tx: "T₄", y: 86,
+      rdu: '<span class="pill pill-ign">Ignore &amp; resubmit</span> Uncommitted at <code>t<sub>2</sub></code>. Under <strong>no-steal</strong>, none of its writes reached disk &rarr; no UNDO needed.',
+      riu: '<span class="pill pill-undo">UNDO (reverse order)</span> Uncommitted at <code>t<sub>2</sub></code>. Under <strong>steal</strong>, some of its writes (even before <code>t<sub>1</sub></code>) may already be on disk &rarr; must restore <code>BFIM</code> in reverse log order!' },
+    { tx: "T₅", y: 110,
+      rdu: '<span class="pill pill-ign">Ignore &amp; resubmit</span> Uncommitted at <code>t<sub>2</sub></code>. Under <strong>no-steal</strong>, disk is untouched &rarr; simply resubmit.',
+      riu: '<span class="pill pill-undo">UNDO (reverse order)</span> Uncommitted at <code>t<sub>2</sub></code>. Under <strong>steal</strong>, its writes may have been flushed to disk &rarr; must restore <code>BFIM</code> in reverse log order!' }
+  ];
+
+  let cmpIdx = 0;
+  const cmpHl = document.getElementById("cmp-hl");
+  const cmpCounter = document.getElementById("cmp-counter");
+  const cmpRduH = document.getElementById("cmp-rdu-h");
+  const cmpRduP = document.getElementById("cmp-rdu-p");
+  const cmpRiuH = document.getElementById("cmp-riu-h");
+  const cmpRiuP = document.getElementById("cmp-riu-p");
+  const cmpPrev = document.getElementById("cmp-prev");
+  const cmpNext = document.getElementById("cmp-next");
+
+  function renderCmp() {
+    const d = cmpData[cmpIdx];
+    cmpHl.setAttribute("y", d.y);
+    cmpCounter.textContent = "Tx " + (cmpIdx + 1) + " / " + cmpData.length;
+    cmpPrev.disabled = cmpIdx === 0;
+    cmpNext.disabled = cmpIdx === cmpData.length - 1;
+    cmpRduH.textContent = "RDU_M on " + d.tx + " (Deferred · No-Steal)";
+    cmpRduP.innerHTML = d.rdu;
+    cmpRiuH.textContent = "RIU_M on " + d.tx + " (Immediate · Steal)";
+    cmpRiuP.innerHTML = d.riu;
+  }
+
+  cmpPrev.addEventListener("click", () => { if (cmpIdx > 0) { cmpIdx--; renderCmp(); } });
+  cmpNext.addEventListener("click", () => { if (cmpIdx < cmpData.length - 1) { cmpIdx++; renderCmp(); } });
+  renderCmp();
+
+  /* ========== WIDGET 6: SHADOW PAGING SIMULATOR (SLIDE 26) ========== */
+  // state: 0=init, 1=shadow copied, 2=page2 updated, 3=page5 updated (Slide 26), "crash", "commit"
+  let shState = 0;
+  const shPrev = document.getElementById("sh-prev");
+  const shNext = document.getElementById("sh-next");
+  const shCrash = document.getElementById("sh-crash");
+  const shCommit = document.getElementById("sh-commit");
+  const shReset = document.getElementById("sh-reset");
+  const shCounter = document.getElementById("sh-counter");
+  const shNote = document.getElementById("sh-note");
+
+  const shCurGroup = document.getElementById("sh-cur-group");
+  const shShdGroup = document.getElementById("sh-shd-group");
+  const shCurSub = document.getElementById("sh-cur-sub");
+  const shShdSub = document.getElementById("sh-shd-sub");
+  const shCurR2 = document.getElementById("sh-cur-r2");
+  const shCurR5 = document.getElementById("sh-cur-r5");
+  const shCurD2 = document.getElementById("sh-cur-d2");
+  const shCurD5 = document.getElementById("sh-cur-d5");
+  const shShdR2 = document.getElementById("sh-shd-r2");
+  const shShdR5 = document.getElementById("sh-shd-r5");
+  const shShdD2 = document.getElementById("sh-shd-d2");
+  const shShdD5 = document.getElementById("sh-shd-d5");
+  const shC2Old = document.getElementById("sh-c2-old");
+  const shC2New = document.getElementById("sh-c2-new");
+  const shC5Old = document.getElementById("sh-c5-old");
+  const shC5New = document.getElementById("sh-c5-new");
+  const shS2Old = document.getElementById("sh-s2-old");
+  const shS5Old = document.getElementById("sh-s5-old");
+  const shBlk5o = document.getElementById("sh-blk-5o");
+  const shBlk2o = document.getElementById("sh-blk-2o");
+  const shBlk2n = document.getElementById("sh-blk-2n");
+  const shBlk5n = document.getElementById("sh-blk-5n");
+  const shTxt5o = document.getElementById("sh-txt-5o");
+  const shTxt2o = document.getElementById("sh-txt-2o");
+  const shTxt2n = document.getElementById("sh-txt-2n");
+  const shTxt5n = document.getElementById("sh-txt-5n");
+
+  function renderShadow() {
+    const isNum = typeof shState === "number";
+    shCounter.textContent = isNum ? ("Step " + shState + " / 3") : (shState === "crash" ? "Crashed" : "Committed");
+    shPrev.disabled = isNum ? shState === 0 : false;
+    shNext.disabled = isNum ? shState === 3 : true;
+    shCrash.classList.toggle("active", shState === "crash");
+    shCommit.classList.toggle("active", shState === "commit");
+    shCrash.disabled = isNum && shState < 2;
+    shCommit.disabled = isNum && shState < 2;
+
+    // Defaults
+    shCurGroup.setAttribute("opacity", "1");
+    shShdGroup.setAttribute("opacity", shState === 0 ? "0.18" : "1");
+    shCurR2.setAttribute("fill", "#ffffff");
+    shCurR5.setAttribute("fill", "#ffffff");
+    shCurD2.setAttribute("fill", "#475569");
+    shCurD5.setAttribute("fill", "#475569");
+    shShdR2.setAttribute("fill", "#ffffff");
+    shShdR5.setAttribute("fill", "#ffffff");
+    shShdD2.setAttribute("fill", "#475569");
+    shShdD5.setAttribute("fill", "#475569");
+    shS2Old.setAttribute("stroke", "#475569");
+    shS2Old.setAttribute("stroke-width", "1.35");
+    shS2Old.setAttribute("marker-end", "url(#sh-sl)");
+    shS5Old.setAttribute("stroke", "#475569");
+    shS5Old.setAttribute("stroke-width", "1.35");
+    shS5Old.setAttribute("marker-end", "url(#sh-sl)");
+
+    shC2Old.setAttribute("display", "inline");
+    shC2New.setAttribute("display", "none");
+    shC5Old.setAttribute("display", "inline");
+    shC5New.setAttribute("display", "none");
+
+    shBlk2o.setAttribute("fill", "#ffffff");
+    shBlk2o.removeAttribute("stroke-dasharray");
+    shTxt2o.textContent = "Page 2";
+    shTxt2o.setAttribute("fill", "#0f172a");
+
+    shBlk5o.setAttribute("fill", "#ffffff");
+    shBlk5o.removeAttribute("stroke-dasharray");
+    shTxt5o.textContent = "Page 5";
+    shTxt5o.setAttribute("fill", "#0f172a");
+
+    shBlk2n.setAttribute("fill", "#f1f5f9");
+    shBlk2n.setAttribute("stroke-dasharray", "4,2");
+    shTxt2n.textContent = "(unused block)";
+    shTxt2n.setAttribute("fill", "#94a3b8");
+
+    shBlk5n.setAttribute("fill", "#f1f5f9");
+    shBlk5n.setAttribute("stroke-dasharray", "4,2");
+    shTxt5n.textContent = "(unused block)";
+    shTxt5n.setAttribute("fill", "#94a3b8");
+
+    if (shState === 0) {
+      shCurSub.textContent = "(initial state)";
+      shShdSub.textContent = "(not yet created)";
+      shNote.innerHTML = "<strong>Step 0 &mdash; Initial state:</strong> All 6 entries of the Current directory point to the original database pages on disk. Click <em>Next</em> to start a transaction.";
+    } else if (shState === 1) {
+      shCurSub.textContent = "(active)";
+      shShdSub.textContent = "(saved on disk; read-only)";
+      shNote.innerHTML = "<strong>Step 1 &mdash; Transaction begins:</strong> The Current directory is copied into the <strong>Shadow directory</strong> and saved on disk. During execution, the Shadow directory is never modified.";
+    } else if (shState === 2) {
+      shCurSub.textContent = "(after updating page 2)";
+      shShdSub.textContent = "(not updated)";
+      shCurR2.setAttribute("fill", "#ccfbf1");
+      shCurD2.setAttribute("fill", "#0f766e");
+      shShdR2.setAttribute("fill", "#fef3c7");
+      shShdD2.setAttribute("fill", "#b45309");
+      shC2Old.setAttribute("display", "none");
+      shC2New.setAttribute("display", "inline");
+      shS2Old.setAttribute("stroke", "#b45309");
+      shS2Old.setAttribute("stroke-width", "1.8");
+      shS2Old.setAttribute("marker-end", "url(#sh-ol)");
+      shBlk2o.setAttribute("fill", "#fef3c7");
+      shTxt2o.textContent = "Page 2 (old)";
+      shTxt2o.setAttribute("fill", "#92400e");
+      shBlk2n.setAttribute("fill", "#ccfbf1");
+      shBlk2n.removeAttribute("stroke-dasharray");
+      shTxt2n.textContent = "Page 2 (new)";
+      shTxt2n.setAttribute("fill", "#115e59");
+      shNote.innerHTML = "<strong>Step 2 &mdash; Update Page 2:</strong> A new copy <code>Page 2 (new)</code> is written to a previously unused disk block. Current directory entry 2 now points to <code>Page 2 (new)</code>, while Shadow directory entry 2 still points to <code>Page 2 (old)</code>.";
+    } else if (shState === 3) {
+      shCurSub.textContent = "(after updating pages 2, 5)";
+      shShdSub.textContent = "(not updated)";
+      shCurR2.setAttribute("fill", "#ccfbf1");
+      shCurR5.setAttribute("fill", "#ccfbf1");
+      shCurD2.setAttribute("fill", "#0f766e");
+      shCurD5.setAttribute("fill", "#0f766e");
+      shShdR2.setAttribute("fill", "#fef3c7");
+      shShdR5.setAttribute("fill", "#fef3c7");
+      shShdD2.setAttribute("fill", "#b45309");
+      shShdD5.setAttribute("fill", "#b45309");
+      shC2Old.setAttribute("display", "none");
+      shC2New.setAttribute("display", "inline");
+      shC5Old.setAttribute("display", "none");
+      shC5New.setAttribute("display", "inline");
+      shS2Old.setAttribute("stroke", "#b45309");
+      shS2Old.setAttribute("stroke-width", "1.8");
+      shS2Old.setAttribute("marker-end", "url(#sh-ol)");
+      shS5Old.setAttribute("stroke", "#b45309");
+      shS5Old.setAttribute("stroke-width", "1.8");
+      shS5Old.setAttribute("marker-end", "url(#sh-ol)");
+      shBlk2o.setAttribute("fill", "#fef3c7");
+      shTxt2o.textContent = "Page 2 (old)";
+      shTxt2o.setAttribute("fill", "#92400e");
+      shBlk5o.setAttribute("fill", "#fef3c7");
+      shTxt5o.textContent = "Page 5 (old)";
+      shTxt5o.setAttribute("fill", "#92400e");
+      shBlk2n.setAttribute("fill", "#ccfbf1");
+      shBlk2n.removeAttribute("stroke-dasharray");
+      shTxt2n.textContent = "Page 2 (new)";
+      shTxt2n.setAttribute("fill", "#115e59");
+      shBlk5n.setAttribute("fill", "#ccfbf1");
+      shBlk5n.removeAttribute("stroke-dasharray");
+      shTxt5n.textContent = "Page 5 (new)";
+      shTxt5n.setAttribute("fill", "#115e59");
+      shNote.innerHTML = "<strong>Step 3 &mdash; Update Page 5 (Slide 26 / Fig. 22.4):</strong> <code>Page 5 (new)</code> is written to another unused disk block. Two versions now exist for Pages 2 and 5, while unmodified Pages 1, 3, 4, and 6 are shared. Now click <strong>Simulate Crash</strong> or <strong>Simulate Commit</strong>.";
+    } else if (shState === "crash") {
+      shCurGroup.setAttribute("opacity", "0.18");
+      shCurSub.textContent = "(DISCARDED)";
+      shShdSub.textContent = "(REINSTATED as active)";
+      shShdR2.setAttribute("fill", "#fef3c7");
+      shShdR5.setAttribute("fill", "#fef3c7");
+      shS2Old.setAttribute("stroke", "#b45309");
+      shS2Old.setAttribute("stroke-width", "1.8");
+      shS2Old.setAttribute("marker-end", "url(#sh-ol)");
+      shS5Old.setAttribute("stroke", "#b45309");
+      shS5Old.setAttribute("stroke-width", "1.8");
+      shS5Old.setAttribute("marker-end", "url(#sh-ol)");
+      shBlk2o.setAttribute("fill", "#fef3c7");
+      shTxt2o.textContent = "Page 2 (restored)";
+      shTxt2o.setAttribute("fill", "#92400e");
+      shBlk5o.setAttribute("fill", "#fef3c7");
+      shTxt5o.textContent = "Page 5 (restored)";
+      shTxt5o.setAttribute("fill", "#92400e");
+      shBlk2n.setAttribute("fill", "#fee2e2");
+      shBlk2n.setAttribute("stroke-dasharray", "4,2");
+      shTxt2n.textContent = "Page 2 (freed)";
+      shTxt2n.setAttribute("fill", "#b91c1c");
+      shBlk5n.setAttribute("fill", "#fee2e2");
+      shBlk5n.setAttribute("stroke-dasharray", "4,2");
+      shTxt5n.textContent = "Page 5 (freed)";
+      shTxt5n.setAttribute("fill", "#b91c1c");
+      shNote.innerHTML = "<strong>Crash Recovery (<code>NO-UNDO/NO-REDO</code>):</strong> Discard the Current directory, free <code>Page 2 (new)</code> and <code>Page 5 (new)</code>, and <strong>reinstate the Shadow directory</strong>. The pre-transaction database is restored immediately without undoing any items.";
+    } else if (shState === "commit") {
+      shShdGroup.setAttribute("opacity", "0.18");
+      shCurSub.textContent = "(COMMITTED state)";
+      shShdSub.textContent = "(DISCARDED)";
+      shCurR2.setAttribute("fill", "#dcfce7");
+      shCurR5.setAttribute("fill", "#dcfce7");
+      shCurD2.setAttribute("fill", "#15803d");
+      shCurD5.setAttribute("fill", "#15803d");
+      shC2Old.setAttribute("display", "none");
+      shC2New.setAttribute("display", "inline");
+      shC5Old.setAttribute("display", "none");
+      shC5New.setAttribute("display", "inline");
+      shBlk2o.setAttribute("fill", "#f1f5f9");
+      shBlk2o.setAttribute("stroke-dasharray", "4,2");
+      shTxt2o.textContent = "Page 2 old (GC -> free)";
+      shTxt2o.setAttribute("fill", "#64748b");
+      shBlk5o.setAttribute("fill", "#f1f5f9");
+      shBlk5o.setAttribute("stroke-dasharray", "4,2");
+      shTxt5o.textContent = "Page 5 old (GC -> free)";
+      shTxt5o.setAttribute("fill", "#64748b");
+      shBlk2n.setAttribute("fill", "#dcfce7");
+      shBlk2n.removeAttribute("stroke-dasharray");
+      shTxt2n.textContent = "Page 2 (new · live)";
+      shTxt2n.setAttribute("fill", "#166534");
+      shBlk5n.setAttribute("fill", "#dcfce7");
+      shBlk5n.removeAttribute("stroke-dasharray");
+      shTxt5n.textContent = "Page 5 (new · live)";
+      shTxt5n.setAttribute("fill", "#166534");
+      shNote.innerHTML = "<strong>Transaction Commit:</strong> Discard the previous Shadow directory (atomically migrating to the Current directory). Garbage collection must then release <code>Page 2 (old)</code> and <code>Page 5 (old)</code> to the free-page list. Notice how Pages 2 and 5 moved to different disk locations (fragmentation).";
+    }
+  }
+
+  shPrev.addEventListener("click", () => {
+    if (typeof shState !== "number") shState = 3;
+    else if (shState > 0) shState--;
+    renderShadow();
+  });
+  shNext.addEventListener("click", () => {
+    if (typeof shState === "number" && shState < 3) { shState++; renderShadow(); }
+  });
+  shCrash.addEventListener("click", () => { shState = "crash"; renderShadow(); });
+  shCommit.addEventListener("click", () => { shState = "commit"; renderShadow(); });
+  shReset.addEventListener("click", () => { shState = 0; renderShadow(); });
+  renderShadow();
+
+  /* ========== SECTION 11: EXAM Q&A TOGGLES ========== */
+  const qaCards = Array.from(document.querySelectorAll(".qa-card"));
+  qaCards.forEach((card) => {
+    const btn = card.querySelector(".qa-toggle");
+    const ans = card.querySelector(".qa-answer");
+    btn.addEventListener("click", () => {
+      const open = ans.classList.toggle("open");
+      btn.textContent = open ? "Hide Answer" : "Reveal Answer";
+    });
+  });
+
+  document.getElementById("qa-show-all").addEventListener("click", () => {
+    qaCards.forEach((card) => {
+      card.querySelector(".qa-answer").classList.add("open");
+      card.querySelector(".qa-toggle").textContent = "Hide Answer";
+    });
+  });
+  document.getElementById("qa-hide-all").addEventListener("click", () => {
+    qaCards.forEach((card) => {
+      card.querySelector(".qa-answer").classList.remove("open");
+      card.querySelector(".qa-toggle").textContent = "Reveal Answer";
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,623 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>B-tree and B+ tree lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Interactive B-tree and B+ tree visualizer. Insert, delete and search keys, step through splits, borrows and merges, and load a ready-made example of every case, including the CLRS single-pass algorithm. Includes invariants and the height bound.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* layout: controls, tree stage with narration and transport, then case index beside theory */
+:root{--bg:#eef1f4;--panel:#fff;--ink:#18222d;--mute:#5b6978;--line:#cbd3dc;--accent:#0b6e75;--on:#fff;--node:#fff;--leaf:#e4f1f1;--warn:#c98200;--warnbg:#fdf0d5;--bad:#b3342d;--ok:#2d7d3f;--grid:#dfe5ea;
+--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--panel:#172029;--ink:#e4ebf1;--mute:#93a3b3;--line:#2e3c49;--accent:#4cc3c9;--on:#08191b;--node:#1f2b36;--leaf:#17353a;--warn:#f0b14a;--warnbg:#3a2c10;--bad:#f0776d;--ok:#6fce83;--grid:#1d2833;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151b;--panel:#172029;--ink:#e4ebf1;--mute:#93a3b3;--line:#2e3c49;--accent:#4cc3c9;--on:#08191b;--node:#1f2b36;--leaf:#17353a;--warn:#f0b14a;--warnbg:#3a2c10;--bad:#f0776d;--ok:#6fce83;--grid:#1d2833;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--body)}
+main{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3{font-family:var(--head);margin:0;text-wrap:balance}
+h1{font-size:28px;letter-spacing:-.01em}h2{font-size:18px;margin-bottom:8px}h3{font-size:13px;color:var(--mute);margin:14px 0 6px}
+p{margin:0 0 8px;max-width:68ch}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
+button,input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px 11px;min-height:34px}
+button{cursor:pointer;font-weight:500}button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#key{width:150px;font-family:var(--mono)}
+label{color:var(--mute);display:inline-flex;gap:6px;align-items:center}
+label input{min-height:0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#view{overflow:auto;height:clamp(300px,48vh,520px);background-image:radial-gradient(var(--grid) 1.2px,transparent 1.3px);background-size:18px 18px}
+#view svg{display:block;margin:0 auto}
+.nd,.ky{transition:transform .45s ease}
+.box{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:width .45s ease}
+.leaf .box{fill:var(--leaf)}
+.hl .box{stroke:var(--warn);stroke-width:3}
+.hl.bad .box,.over .box{stroke:var(--bad);stroke-width:3}
+.hl.ok .box{stroke:var(--ok)}
+.div{stroke:var(--line)}
+.ky{cursor:pointer}.ky rect{fill:transparent}.ky text{fill:var(--ink);font:700 14px var(--mono);text-anchor:middle;dominant-baseline:central}
+.ky.on rect{fill:var(--warn)}.ky.on text{fill:var(--bg)}.ky.sel rect{stroke:var(--accent);stroke-width:2}
+.edge{stroke:var(--mute);stroke-width:1.3;fill:none}.chain{stroke:var(--accent);stroke-width:1.8;fill:none}
+.tag{fill:var(--bad);font:600 11px var(--body);text-anchor:middle}
+#say{border-top:1px solid var(--line);padding:10px 14px;min-height:68px;display:flex;gap:10px;align-items:start}
+#say.warn{background:var(--warnbg)}
+#num{font:700 12px var(--mono);color:var(--mute);white-space:nowrap;padding-top:2px}
+#msg{font-size:15px}
+.transport{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.transport input[type=range]{min-height:0;padding:0;width:100px;accent-color:var(--accent)}
+#scrub{flex:1 1 140px;width:auto!important}
+#stats{color:var(--mute);font:500 12px var(--mono)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.case{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px;border-top:1px solid var(--line)}
+.case b{font-weight:600}.case span{grid-column:1;color:var(--mute)}.case button{grid-column:2;grid-row:1/span 2}
+.case.live{background:var(--warnbg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.eq{font-family:var(--mono);font-size:13px;overflow-x:auto;white-space:nowrap;padding:8px 0}
+ol{padding-left:20px;margin:0}li{margin-bottom:5px;max-width:65ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header>
+ <div><h1>B-tree and B+ tree lab</h1><p style="margin:0;color:var(--mute)">Every split, borrow and merge, one step at a time.</p></div>
+ <div class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-t="bt">B-tree</button><button role="tab" data-t="bp">B+ tree</button><button role="tab" data-t="clrs">B-tree (CLRS)</button>
+ </div>
+</header>
+<div class="bar">
+ <form class="grp" id="form">
+  <input id="key" inputmode="numeric" placeholder="42 or 5, 9, 13" aria-label="Keys, 0 to 999">
+  <button class="pri" type="submit">Insert</button><button type="button" id="del">Delete</button><button type="button" id="find">Search</button>
+ </form>
+ <div class="grp"><button id="rand">Random insert</button><button id="rdel">Random delete</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
+ <div class="grp"><label><span id="ordl">Order m</span><select id="ord"></select></label>
+  <label id="succl">Replace with<select id="succ"><option value="">predecessor</option><option value="1">successor</option></select></label>
+  <label id="refl"><input type="checkbox" id="ref">Refresh stale separators</label></div>
+</div>
+<div class="stage">
+ <div id="view"><svg id="svg" role="img" aria-label="Tree diagram"></svg></div>
+ <div id="say" aria-live="polite"><span id="num"></span><span id="msg"></span></div>
+ <div class="transport">
+  <button id="first" aria-label="First step">⏮</button><button id="prev" aria-label="Previous step">◀ Back</button><button id="play" class="pri">Play</button><button id="next" aria-label="Next step">Next ▶</button><button id="last" aria-label="Last step">⏭</button>
+  <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+  <label>Speed<input type="range" id="speed" min="1" max="5" value="3"></label>
+  <span id="stats"></span>
+ </div>
+</div>
+<div class="cols">
+ <section><h2>All cases</h2><p>Each button loads a tree that forces the case, then plays the operation. Back and Next replay it.</p><div id="cases"></div></section>
+ <section id="theory"></section>
+</div>
+</main>
+<script>
+/* ---------- engine: pure tree logic, records one snapshot per step ---------- */
+let UID = 1;
+const mk = (leaf, keys = [], kids = []) => ({ id: UID++, leaf, keys, kids });
+const clone = n => n && { id: n.id, leaf: n.leaf, keys: n.keys.slice(), kids: n.kids.map(clone) };
+const lim = tr => {
+  if (tr.type === 'clrs') return { max: 2 * tr.t - 1, min: tr.t - 1, leafMin: tr.t - 1 };
+  const min = Math.ceil(tr.m / 2) - 1;
+  return { max: tr.m - 1, min, leafMin: tr.type === 'bp' ? Math.ceil((tr.m - 1) / 2) : min };
+};
+const list = n => '[' + n.keys.join(', ') + ']';
+const lower = (a, k) => { let i = 0; while (i < a.length && a[i] < k) i++; return i; };
+const upper = (a, k) => { let i = 0; while (i < a.length && a[i] <= k) i++; return i; };
+const maxKey = n => { while (!n.leaf) n = n.kids[n.kids.length - 1]; return n.keys[n.keys.length - 1]; };
+const minKey = n => { while (!n.leaf) n = n.kids[0]; return n.keys[0]; };
+function contains(tr, k) {
+  let n = tr.root;
+  while (n) {
+    if (tr.type === 'bp') { if (n.leaf) return n.keys.includes(k); n = n.kids[upper(n.keys, k)]; }
+    else { const i = lower(n.keys, k); if (n.keys[i] === k) return true; if (n.leaf) return false; n = n.kids[i]; }
+  }
+  return false;
+}
+function allKeys(tr) {
+  const out = [];
+  (function go(n) {
+    if (!n) return;
+    if (tr.type === 'bp') { if (n.leaf) out.push(...n.keys); else n.kids.forEach(go); return; }
+    n.keys.forEach((k, i) => { if (!n.leaf) go(n.kids[i]); out.push(k); });
+    if (!n.leaf) go(n.kids[n.keys.length]);
+  })(tr.root);
+  return out;
+}
+function recorder(tr) {
+  const steps = [];
+  const snap = (msg, o = {}) => steps.push({ root: clone(tr.root), msg, hl: (o.nodes || []).map(n => n.id), keys: o.keys || [], tags: o.tags || [], tone: o.tone || 'go' });
+  return { steps, snap };
+}
+
+function search(tr, k) {
+  const { steps, snap } = recorder(tr);
+  let n = tr.root;
+  if (!n) { snap('The tree is empty, so ' + k + ' is not in it.', { tone: 'bad' }); return steps; }
+  while (n) {
+    const bp = tr.type === 'bp';
+    const i = bp && !n.leaf ? upper(n.keys, k) : lower(n.keys, k);
+    if ((!bp || n.leaf) && n.keys[i] === k) { snap(`Found ${k} in ${list(n)}.` + (bp ? ' A B+ tree search always ends at a leaf, where the records live.' : ''), { nodes: [n], keys: [k], tone: 'ok' }); return steps; }
+    if (n.leaf) { snap(`${k} is not in leaf ${list(n)}, so it is not in the tree.`, { nodes: [n], tone: 'bad' }); return steps; }
+    snap(`At ${list(n)}: ${k} belongs in child ${i} (counting from 0).`, { nodes: [n] });
+    n = n.kids[i];
+  }
+  return steps;
+}
+
+/* split an overflowing / full node x = p.kids[i] */
+function splitChild(tr, p, i) {
+  const x = p.kids[i];
+  if (tr.type === 'bp' && x.leaf) {
+    const right = mk(true, x.keys.splice(Math.ceil(x.keys.length / 2)));
+    p.keys.splice(i, 0, right.keys[0]); p.kids.splice(i + 1, 0, right);
+    return { sep: right.keys[0], left: x, right };
+  }
+  const mid = Math.floor((x.keys.length - 1) / 2), sep = x.keys[mid];
+  const right = mk(x.leaf, x.keys.splice(mid + 1), x.leaf ? [] : x.kids.splice(mid + 1));
+  x.keys.pop();
+  p.keys.splice(i, 0, sep); p.kids.splice(i + 1, 0, right);
+  return { sep, left: x, right };
+}
+
+/* ---------- insertion ---------- */
+function insert(tr, k) {
+  const { steps, snap } = recorder(tr);
+  const clrs = tr.type === 'clrs', bp = tr.type === 'bp', L = lim(tr);
+  if (contains(tr, k)) { snap(`${k} is already in the tree. Keys are distinct here, so nothing changes.`, { keys: [k], tone: 'bad', tags: ['dup'] }); return steps; }
+  if (!tr.root) { tr.root = mk(true, [k]); snap(`Empty tree: create a root leaf holding ${k}.`, { nodes: [tr.root], keys: [k], tags: ['ins-empty'], tone: 'ok' }); return steps; }
+
+  if (clrs) {
+    if (tr.root.keys.length === L.max) {
+      snap(`The root ${list(tr.root)} is full (2t−1 = ${L.max} keys). Split it before descending.`, { nodes: [tr.root], tags: ['c-root'], tone: 'warn' });
+      const r = mk(false, [], [tr.root]); tr.root = r;
+      const s = splitChild(tr, r, 0);
+      snap(`Median ${s.sep} becomes a new root. The height grows by one, and this is the only way it ever does.`, { nodes: [r, s.left, s.right], keys: [s.sep], tags: ['c-root'] });
+    }
+    let x = tr.root;
+    while (!x.leaf) {
+      let i = lower(x.keys, k);
+      snap(`At ${list(x)}: ${k} belongs in child ${i}.`, { nodes: [x] });
+      if (x.kids[i].keys.length === L.max) {
+        snap(`That child ${list(x.kids[i])} is full. Split it now, while its parent is guaranteed to have room.`, { nodes: [x.kids[i]], tags: ['c-split'], tone: 'warn' });
+        const s = splitChild(tr, x, i);
+        snap(`Median ${s.sep} moves up into the parent. Continue into the ${k > s.sep ? 'right' : 'left'} half.`, { nodes: [x, s.left, s.right], keys: [s.sep], tags: ['c-split'] });
+        if (k > s.sep) i++;
+      }
+      x = x.kids[i];
+    }
+    x.keys.splice(lower(x.keys, k), 0, k);
+    snap(`Insert ${k} into the non-full leaf. Done in one downward pass.`, { nodes: [x], keys: [k], tags: ['c-leaf'], tone: 'ok' });
+    return steps;
+  }
+
+  let x = tr.root; const path = [];
+  while (!x.leaf) {
+    const i = bp ? upper(x.keys, k) : lower(x.keys, k);
+    snap(`At ${list(x)}: ${k} belongs in child ${i}.`, { nodes: [x] });
+    path.push([x, i]); x = x.kids[i];
+  }
+  x.keys.splice(lower(x.keys, k), 0, k);
+  if (x.keys.length <= L.max) { snap(`Leaf has room (${x.keys.length} ≤ ${L.max} keys). Insert ${k} in sorted position.`, { nodes: [x], keys: [k], tags: ['ins-fit'], tone: 'ok' }); return steps; }
+  snap(`Insert ${k}. The leaf now holds ${x.keys.length} keys, above the maximum of ${L.max}: overflow.`, { nodes: [x], keys: [k], tags: [bp ? 'ins-leaf' : 'ins-split'], tone: 'warn' });
+  let level = 0;
+  while (x.keys.length > L.max) {
+    let p, i; const isRoot = !path.length;
+    if (isRoot) { p = mk(false, [], [x]); tr.root = p; i = 0; } else [p, i] = path.pop();
+    const wasLeaf = x.leaf;
+    const s = splitChild(tr, p, i);
+    const tags = [bp ? (wasLeaf ? 'ins-leaf' : 'ins-internal') : (level ? 'ins-cascade' : 'ins-split')];
+    if (isRoot) tags.push('ins-root');
+    const how = bp && wasLeaf
+      ? `Split the leaf and COPY ${s.sep} up. It also stays in the right leaf, which is linked into the leaf chain.`
+      : `Split at the median and MOVE ${s.sep} up.`;
+    snap(how + (isRoot ? ' It forms a new root, so the height grows by one.' : ''), { nodes: [p, s.left, s.right], keys: [s.sep], tags, tone: 'go' });
+    x = p; level++;
+    if (x.keys.length > L.max) snap(`Now ${list(x)} overflows too. The split propagates upward.`, { nodes: [x], tags: [bp ? 'ins-internal' : 'ins-cascade'], tone: 'warn' });
+  }
+  snap(`Every node is within bounds and all leaves are at the same depth. ${k} is inserted.`, { keys: [k], tone: 'ok' });
+  return steps;
+}
+
+/* ---------- sibling operations shared by the deletion algorithms ---------- */
+function borrowLeft(tr, p, i) {
+  const x = p.kids[i], s = p.kids[i - 1];
+  if (tr.type === 'bp' && x.leaf) { x.keys.unshift(s.keys.pop()); p.keys[i - 1] = x.keys[0]; }
+  else { x.keys.unshift(p.keys[i - 1]); p.keys[i - 1] = s.keys.pop(); if (!x.leaf) x.kids.unshift(s.kids.pop()); }
+}
+function borrowRight(tr, p, i) {
+  const x = p.kids[i], s = p.kids[i + 1];
+  if (tr.type === 'bp' && x.leaf) { x.keys.push(s.keys.shift()); p.keys[i] = s.keys[0]; }
+  else { x.keys.push(p.keys[i]); p.keys[i] = s.keys.shift(); if (!x.leaf) x.kids.push(s.kids.shift()); }
+}
+function merge(tr, p, i) { /* merge kids[i+1] into kids[i] */
+  const a = p.kids[i], b = p.kids[i + 1], sep = p.keys[i];
+  if (!(tr.type === 'bp' && a.leaf)) a.keys.push(sep);
+  a.keys.push(...b.keys); a.kids.push(...b.kids);
+  p.keys.splice(i, 1); p.kids.splice(i + 1, 1);
+  return { node: a, sep };
+}
+
+/* ---------- deletion ---------- */
+function remove(tr, k, opt = {}) {
+  if (tr.type === 'clrs') return removeCLRS(tr, k);
+  const { steps, snap } = recorder(tr);
+  const bp = tr.type === 'bp', L = lim(tr);
+  if (!tr.root) { snap('The tree is empty. Nothing to delete.', { tone: 'bad', tags: ['nf'] }); return steps; }
+  let x = tr.root; const path = [];
+  while (!x.leaf) {
+    const i = bp ? upper(x.keys, k) : lower(x.keys, k);
+    if (!bp && x.keys[i] === k) break;
+    snap(`At ${list(x)}: descend into child ${i}.`, { nodes: [x] });
+    path.push([x, i]); x = x.kids[i];
+  }
+  if (!x.keys.includes(k)) { snap(`${k} is not in the tree. Nothing changes.`, { nodes: [x], tone: 'bad', tags: ['nf'] }); return steps; }
+  let target = k;
+  if (!x.leaf) {
+    const i = x.keys.indexOf(k), succ = opt.useSucc, host = x;
+    path.push([x, i + (succ ? 1 : 0)]); x = x.kids[i + (succ ? 1 : 0)];
+    while (!x.leaf) { const j = succ ? 0 : x.kids.length - 1; path.push([x, j]); x = x.kids[j]; }
+    target = succ ? x.keys[0] : x.keys[x.keys.length - 1];
+    const word = succ ? 'successor' : 'predecessor';
+    snap(`${k} sits in an internal node. Find its in-order ${word}, ${target}, which is always in a leaf.`, { nodes: [host, x], keys: [k, target], tags: ['del-internal'], tone: 'warn' });
+    host.keys[i] = target;
+    snap(`Overwrite ${k} with ${target}. The problem is now deleting ${target} from a leaf.`, { nodes: [host, x], keys: [target], tags: ['del-internal'] });
+  }
+  x.keys.splice(x.keys.indexOf(target), 1);
+  const min = n => n.leaf ? L.leafMin : L.min;
+  if (x === tr.root) {
+    if (!x.keys.length) { tr.root = null; snap(`Removed ${k}. The tree is now empty.`, { tags: ['del-leaf'], tone: 'ok' }); }
+    else snap(`Removed ${k}. The root is exempt from the minimum occupancy rule.`, { nodes: [x], tags: ['del-leaf'], tone: 'ok' });
+    return steps;
+  }
+  if (x.keys.length >= min(x)) snap(`Remove ${target} from the leaf. It keeps ${x.keys.length} ≥ ${min(x)} keys, so no repair is needed.`, { nodes: [x], tags: ['del-leaf'], tone: 'ok' });
+  else snap(`Remove ${target}. The leaf has ${x.keys.length} keys, below the minimum of ${min(x)}: underflow.`, { nodes: [x], tags: [], tone: 'warn' });
+  let level = 0;
+  while (x !== tr.root && x.keys.length < min(x)) {
+    const [p, i] = path.pop(), ls = p.kids[i - 1], rs = p.kids[i + 1];
+    const leafBp = bp && x.leaf, up = level ? ['cascade'] : [], kind = bp ? (x.leaf ? '-leaf' : '-int') : '';
+    if (ls && ls.keys.length > min(ls)) {
+      snap(`Left sibling ${list(ls)} has a key to spare.`, { nodes: [x, ls, p], tags: ['bor-l' + kind, ...up] });
+      borrowLeft(tr, p, i);
+      snap(leafBp ? `Borrow: its largest key moves across, and the parent separator is updated to ${p.keys[i - 1]}.` : `Rotate right: the separator comes down into the node, and the sibling's largest key replaces it${x.leaf ? '' : ' (its last child moves over too)'}.`, { nodes: [x, ls, p], keys: [p.keys[i - 1], x.keys[0]], tags: ['bor-l' + kind, ...up] });
+      break;
+    }
+    if (rs && rs.keys.length > min(rs)) {
+      snap(`${ls ? 'The left sibling is at minimum, but the right' : 'There is no left sibling. The right'} sibling ${list(rs)} has a key to spare.`, { nodes: [x, rs, p], tags: ['bor-r' + kind, ...up] });
+      borrowRight(tr, p, i);
+      snap(leafBp ? `Borrow: its smallest key moves across, and the parent separator is updated to ${p.keys[i]}.` : `Rotate left: the separator comes down into the node, and the sibling's smallest key replaces it${x.leaf ? '' : ' (its first child moves over too)'}.`, { nodes: [x, rs, p], keys: [p.keys[i], x.keys[x.keys.length - 1]], tags: ['bor-r' + kind, ...up] });
+      break;
+    }
+    const j = ls ? i - 1 : i, tag = bp ? 'mer' + kind : (ls ? 'mer-l' : 'mer-r');
+    snap(`No sibling can lend. Merge with the ${ls ? 'left' : 'right'} sibling.`, { nodes: [p.kids[j], p.kids[j + 1], p], keys: [p.keys[j]], tags: [tag, ...up], tone: 'warn' });
+    const m = merge(tr, p, j);
+    snap(leafBp ? `Concatenate the two leaves and DISCARD separator ${m.sep} from the parent. The leaf chain is relinked.` : `Pull separator ${m.sep} down between the two halves, forming one node.`, { nodes: [m.node, p], tags: [tag, ...up] });
+    x = p; level++;
+    if (x !== tr.root && x.keys.length < min(x)) snap(`The parent now underflows. Repair moves up one level.`, { nodes: [x], tags: ['cascade'], tone: 'warn' });
+  }
+  if (tr.root && !tr.root.leaf && !tr.root.keys.length) {
+    tr.root = tr.root.kids[0];
+    snap('The root has no keys left. Its only child becomes the root, so the height shrinks by one.', { nodes: [tr.root], tags: ['shrink'] });
+  }
+  if (bp) {
+    const stack = [tr.root];
+    while (stack.length) {
+      const n = stack.pop(); if (n.leaf) continue;
+      const i = n.keys.indexOf(k);
+      if (i >= 0) {
+        if (opt.refresh) { n.keys[i] = minKey(n.kids[i + 1]); snap(`${k} survives as a separator. Replace it with the smallest key in its right subtree, ${n.keys[i]}.`, { nodes: [n], keys: [n.keys[i]], tags: ['sep'] }); }
+        else snap(`${k} survives as a separator. That is legal: separators only route searches, and left < ${k} ≤ right still holds.`, { nodes: [n], keys: [k], tags: ['sep'] });
+        break;
+      }
+      stack.push(...n.kids);
+    }
+  }
+  snap(`Done. ${k} is deleted and every invariant holds.`, { tone: 'ok' });
+  return steps;
+}
+
+/* CLRS 3rd edition, section 18.3: never descend into a node with only t−1 keys */
+function removeCLRS(tr, k) {
+  const { steps, snap } = recorder(tr), t = tr.t;
+  if (!tr.root) { snap('The tree is empty. Nothing to delete.', { tone: 'bad', tags: ['nf'] }); return steps; }
+  const shrink = () => { if (!tr.root.leaf && !tr.root.keys.length) { tr.root = tr.root.kids[0]; snap('The root is now empty, so its only child becomes the root. Height shrinks by one.', { nodes: [tr.root], tags: ['shrink'] }); } };
+  (function del(x, k) {
+    const i = lower(x.keys, k);
+    if (x.keys[i] === k) {
+      if (x.leaf) { x.keys.splice(i, 1); snap(`Case 1: ${k} is in a leaf. Remove it.`, { nodes: [x], tags: ['c1'], tone: 'ok' }); return; }
+      const y = x.kids[i], z = x.kids[i + 1];
+      if (y.keys.length >= t) {
+        const p = maxKey(y); snap(`Case 2a: the child before ${k} has ≥ t = ${t} keys. Use the predecessor ${p}.`, { nodes: [x, y], keys: [k, p], tags: ['c2a'], tone: 'warn' });
+        x.keys[i] = p; snap(`Overwrite ${k} with ${p}, then recursively delete ${p} from that subtree.`, { nodes: [x, y], keys: [p], tags: ['c2a'] }); del(y, p);
+      } else if (z.keys.length >= t) {
+        const s = minKey(z); snap(`Case 2b: the preceding child is minimal, but the following one has ≥ t keys. Use the successor ${s}.`, { nodes: [x, z], keys: [k, s], tags: ['c2b'], tone: 'warn' });
+        x.keys[i] = s; snap(`Overwrite ${k} with ${s}, then recursively delete ${s} from that subtree.`, { nodes: [x, z], keys: [s], tags: ['c2b'] }); del(z, s);
+      } else {
+        snap(`Case 2c: both children around ${k} have t−1 keys. Merge them around ${k}.`, { nodes: [x, y, z], keys: [k], tags: ['c2c'], tone: 'warn' });
+        merge(tr, x, i); snap(`${k} moves down into the merged node of 2t−1 keys. Recurse into it.`, { nodes: [y], keys: [k], tags: ['c2c'] });
+        shrink(); del(y, k);
+      }
+      return;
+    }
+    if (x.leaf) { snap(`Reached leaf ${list(x)} without finding ${k}. It is not in the tree.`, { nodes: [x], tags: ['nf'], tone: 'bad' }); return; }
+    let c = x.kids[i];
+    snap(`At ${list(x)}: ${k} can only be in child ${i}.`, { nodes: [x] });
+    if (c.keys.length === t - 1) {
+      const ls = x.kids[i - 1], rs = x.kids[i + 1];
+      if ((ls && ls.keys.length >= t) || (rs && rs.keys.length >= t)) {
+        const left = ls && ls.keys.length >= t, s = left ? ls : rs;
+        snap(`Case 3a: ${list(c)} has only t−1 keys, but sibling ${list(s)} has ≥ t. Borrow before descending.`, { nodes: [c, s, x], tags: ['c3a'], tone: 'warn' });
+        (left ? borrowLeft : borrowRight)(tr, x, i);
+        snap(`Rotate ${left ? 'right' : 'left'} through the parent. The child now has ≥ t keys.`, { nodes: [c, s, x], keys: [x.keys[left ? i - 1 : i]], tags: ['c3a'] });
+      } else {
+        const j = ls ? i - 1 : i;
+        snap(`Case 3b: ${list(c)} and its siblings all have t−1 keys. Merge before descending.`, { nodes: [x.kids[j], x.kids[j + 1], x], keys: [x.keys[j]], tags: ['c3b'], tone: 'warn' });
+        const m = merge(tr, x, j); c = m.node;
+        snap(`Separator ${m.sep} moves down as the median of the merged node.`, { nodes: [c], keys: [m.sep], tags: ['c3b'] });
+        shrink();
+      }
+    }
+    del(c, k);
+  })(tr.root, k);
+  if (tr.root && tr.root.leaf && !tr.root.keys.length) { tr.root = null; snap('The last key is gone. The tree is empty.', { tone: 'ok' }); }
+  return steps;
+}
+
+/* ---------- hand-built trees that force each case ---------- */
+const N = (keys, ...kids) => ({ keys, kids });
+const build = s => Array.isArray(s) ? mk(true, s.slice()) : mk(false, s.keys.slice(), s.kids.map(build));
+const two = N([20, 40], [5, 10], [25, 30], [45, 50]);
+const CASES = {
+  bt: { order: 3, groups: [
+    ['Insertion', [
+      ['ins-empty', 'Empty tree', 'The first key becomes the root leaf.', null, 'i', 10],
+      ['ins-fit', 'Leaf has room', 'Keys ≤ m−1 after insertion. No structural change.', N([20], [10], [30]), 'i', 25],
+      ['ins-split', 'Leaf overflows', 'Split at the median and move it to the parent.', N([20], [10], [30, 40]), 'i', 50],
+      ['ins-cascade', 'Split cascades', 'The promoted median overflows the parent, which splits too.', N([50], N([20], [10], [30]), N([70, 90], [60], [80], [95, 99])), 'i', 97],
+      ['ins-root', 'Root splits', 'The only event that increases height.', two, 'i', 60]]],
+    ['Deletion', [
+      ['del-leaf', 'Leaf stays legal', 'Remove the key. Occupancy is still at least the minimum.', N([20], [10], [30, 40]), 'd', 40],
+      ['del-internal', 'Key in internal node', 'Swap in the predecessor or successor, then delete from a leaf.', two, 'd', 20],
+      ['bor-l', 'Borrow from left', 'Rotate right through the parent.', N([30], [10, 20], [40]), 'd', 40],
+      ['bor-r', 'Borrow from right', 'Rotate left through the parent.', N([20], [10], [30, 40]), 'd', 10],
+      ['mer-l', 'Merge with left', 'Neither sibling can lend. The separator comes down.', N([20, 40], [10], [30], [50]), 'd', 30],
+      ['mer-r', 'Merge with right', 'The leftmost child has no left sibling.', N([20, 40], [10], [30], [50]), 'd', 10],
+      ['cascade', 'Underflow cascades to an internal borrow', 'A merge empties the parent, which borrows a key and a child.', N([40], N([20], [10], [30]), N([60, 80], [50], [70], [90])), 'd', 10],
+      ['shrink', 'Merges reach the root', 'The root empties and the height drops.', N([40], N([20], [10], [30]), N([60], [50], [70])), 'd', 10]]]] },
+  clrs: { order: 2, groups: [
+    ['Insertion (split on the way down)', [
+      ['c-leaf', 'Non-full path', 'No node on the path is full.', N([20], [10], [30]), 'i', 25],
+      ['c-split', 'Full child', 'Split it before entering.', N([20], [10], [30, 40, 50]), 'i', 60],
+      ['c-root', 'Full root', 'Split the root first. Height grows.', [10, 20, 30], 'i', 40]]],
+    ['Deletion (CLRS 3rd ed. numbering)', [
+      ['c1', 'Case 1: key in a leaf', 'Remove it directly.', N([20], [10], [30, 40]), 'd', 40],
+      ['c2a', 'Case 2a: predecessor', 'Left child of k has ≥ t keys.', N([20], [5, 10], [30]), 'd', 20],
+      ['c2b', 'Case 2b: successor', 'Only the right child of k has ≥ t keys.', N([20], [10], [30, 40]), 'd', 20],
+      ['c2c', 'Case 2c: merge around k', 'Both children of k are minimal.', N([20, 40], [10], [30], [50]), 'd', 20],
+      ['c3a', 'Case 3a: borrow on the way down', 'Child is minimal, a sibling is not.', N([30], [10, 20], [40]), 'd', 40],
+      ['c3b', 'Case 3b: merge on the way down', 'Child and siblings are all minimal.', N([20, 40], [10], [30], [50]), 'd', 50],
+      ['shrink', 'Root collapses', 'A merge takes the root’s last key.', N([20], [10], [30]), 'd', 30]]]] },
+  bp: { order: 4, groups: [
+    ['Insertion', [
+      ['ins-fit', 'Leaf has room', 'Insert in sorted position.', N([20], [5, 10], [20, 30]), 'i', 25],
+      ['ins-leaf', 'Leaf split: copy up', 'The separator is copied and stays in the right leaf.', N([20], [5, 10], [20, 30, 40]), 'i', 50],
+      ['ins-internal', 'Internal split: move up', 'The median leaves the node, unlike in a leaf split.', N([30, 50, 70], [10, 20], [30, 40], [50, 60], [70, 80, 90]), 'i', 95],
+      ['ins-root', 'Root leaf splits', 'The first internal node appears.', [10, 20, 30], 'i', 40]]],
+    ['Deletion', [
+      ['del-leaf', 'Leaf stays legal', 'Remove from the leaf only.', N([30], [10, 20], [30, 40, 50]), 'd', 50],
+      ['sep', 'Deleted key is a separator', 'Keep it as a router, or refresh it (toggle above).', N([30], [10, 20], [30, 40, 50]), 'd', 30],
+      ['bor-l-leaf', 'Leaf borrows from left', 'Move a key and update the separator.', N([30], [10, 20, 25], [30, 40]), 'd', 40],
+      ['bor-r-leaf', 'Leaf borrows from right', 'Move a key and update the separator.', N([30], [10, 20], [30, 40, 50]), 'd', 10],
+      ['mer-leaf', 'Leaves merge', 'The separator is discarded, not pulled down.', N([30, 50], [10, 20], [30, 40], [50, 60]), 'd', 40],
+      ['bor-r-int', 'Internal node borrows', 'Rotation through the parent, child pointer included.', N([50], N([30], [10, 20], [30, 40]), N([70, 90], [50, 60], [70, 80], [90, 95])), 'd', 20],
+      ['bor-l-int', 'Internal borrow from left', 'Mirror image of the rotation above.', N([70], N([30, 50], [10, 20], [30, 40], [50, 60]), N([90], [70, 80], [90, 95])), 'd', 95],
+      ['mer-int', 'Internal merge and shrink', 'The separator comes down and the root disappears.', N([50], N([30], [10, 20], [30, 40]), N([70], [50, 60], [70, 80])), 'd', 20]]]] }
+};
+/* ---------- interface ---------- */
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svg = $('svg'), view = $('view');
+const docs = {};
+for (const [type, sample] of [['bt', [10,20,30,40,50,60,70,80,90]], ['bp', [10,20,30,40,50,60,70,80,90]], ['clrs', [10,20,30,40,50,60,70,80,90]]]) {
+  const tr = { type, m: CASES[type].order, t: 2, root: null };
+  sample.forEach(k => insert(tr, k));
+  docs[type] = { tr, steps: [], i: 0, undo: [], live: null };
+}
+let cur = 'bt', D = docs.bt, timer = null, els = new Map(), selected = null;
+const still = () => [{ root: clone(D.tr.root), msg: 'Ready. Enter a key, click one in the tree, or pick a case below.', hl: [], keys: [], tags: [], tone: 'go' }];
+Object.values(docs).forEach(d => { D = d; d.steps = still(); }); D = docs.bt;
+
+const el = (name, attrs = {}, parent) => { const e = document.createElementNS(NS, name); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; };
+const edgeG = el('g', {}, svg), nodeG = el('g', {}, svg), keyG = el('g', {}, svg);
+const CW = 36, H = 34, GAP = 16, LV = 74, PAD = 24;
+
+function layout(root) {
+  const nodes = [], leaves = []; let x = PAD, depth = 0;
+  (function go(n, d) {
+    const w = Math.max(1, n.keys.length) * CW + 8, o = { n, d, w };
+    depth = Math.max(depth, d); o.kids = n.kids.map(c => go(c, d + 1));
+    if (n.leaf) { o.x = x; x += w + GAP; leaves.push(o); }
+    else { const a = o.kids[0], b = o.kids[o.kids.length - 1]; o.x = (a.x + a.w / 2 + b.x + b.w / 2) / 2 - w / 2; }
+    o.y = PAD + d * LV; nodes.push(o); return o;
+  })(root, 0);
+  const min = Math.min(...nodes.map(o => o.x));
+  if (min < PAD) { nodes.forEach(o => o.x += PAD - min); }
+  return { nodes, leaves, W: Math.max(...nodes.map(o => o.x + o.w)) + PAD, H: PAD * 2 + depth * LV + H + 10 };
+}
+
+function draw() {
+  const s = D.steps[D.i], L = lim(D.tr);
+  const seenN = new Set(), seenK = new Set();
+  edgeG.textContent = '';
+  let W = 300, Ht = 140, focus = null;
+  if (!s.root) {
+    const t = el('text', { x: 150, y: 70, 'text-anchor': 'middle', fill: 'var(--mute)' }, edgeG);
+    t.textContent = 'Empty tree. Insert a key.';
+  } else {
+    const g = layout(s.root); W = Math.max(g.W, 300); Ht = g.H; const off = (W - g.W) / 2;
+    const count = {};
+    for (const o of g.nodes) {
+      const X = o.x + off, n = o.n, id = 'n' + n.id; seenN.add(id);
+      let e = els.get(id);
+      if (!e) { e = el('g', {}, nodeG); el('rect', { class: 'box', height: H, rx: 5 }, e); el('g', {}, e); el('text', { class: 'tag', y: -6 }, e); els.set(id, e); }
+      const over = n.keys.length > L.max;
+      e.setAttribute('class', 'nd' + (n.leaf ? ' leaf' : '') + (over ? ' over' : '') + (s.hl.includes(n.id) ? ' hl ' + s.tone : ''));
+      e.style.transform = `translate(${X}px,${o.y}px)`;
+      e.children[0].style.width = o.w + 'px'; e.children[0].setAttribute('width', o.w);
+      const dv = e.children[1]; dv.textContent = '';
+      for (let i = 1; i < n.keys.length; i++) el('line', { class: 'div', x1: 4 + i * CW, x2: 4 + i * CW, y1: 5, y2: H - 5 }, dv);
+      const under = s.tone === 'warn' && o.d > 0 && n.keys.length < (n.leaf ? L.leafMin : L.min);
+      const tag = e.children[2]; tag.setAttribute('x', o.w / 2); tag.textContent = over ? 'overflow' : under ? 'underflow' : n.keys.length ? '' : '';
+      if (s.hl.includes(n.id) && !focus) focus = { x: X + o.w / 2, y: o.y };
+      n.keys.forEach((k, i) => {
+        const base = (D.tr.type === 'bp' && !n.leaf ? 'i' : 'k') + k;
+        count[base] = (count[base] || 0) + 1;
+        const kid = base + '_' + count[base]; seenK.add(kid);
+        let ke = els.get(kid);
+        if (!ke) { ke = el('g', {}, keyG); el('rect', { x: -16, y: -13, width: 32, height: 26, rx: 3 }, ke); el('text', {}, ke).textContent = k; ke.onclick = () => pick(k); els.set(kid, ke); }
+        ke.setAttribute('class', 'ky' + (s.keys.includes(k) ? ' on' : '') + (selected === k ? ' sel' : ''));
+        ke.style.transform = `translate(${X + 4 + i * CW + CW / 2}px,${o.y + H / 2}px)`;
+      });
+      o.kids.forEach((c, i) => {
+        const x1 = X + 4 + Math.min(i, Math.max(1, n.keys.length)) * CW, x2 = c.x + off + c.w / 2, y1 = o.y + H, y2 = c.y;
+        el('path', { class: 'edge', d: `M${x1} ${y1}C${x1} ${y1 + 22} ${x2} ${y2 - 22} ${x2} ${y2}` }, edgeG);
+      });
+    }
+    if (D.tr.type === 'bp') for (let i = 0; i + 1 < g.leaves.length; i++) {
+      const a = g.leaves[i], b = g.leaves[i + 1], x1 = a.x + off + a.w, x2 = b.x + off, y = a.y + H / 2;
+      el('path', { class: 'chain', d: `M${x1} ${y}H${x2}m-5 -4l5 4l-5 4` }, edgeG);
+    }
+  }
+  for (const [id, e] of els) if (!seenN.has(id) && !seenK.has(id)) { e.remove(); els.delete(id); }
+  const avail = view.clientWidth || 600, scale = Math.max(.6, Math.min(1.15, avail / W, view.clientHeight / Ht || 1));
+  svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`); svg.setAttribute('width', W * scale); svg.setAttribute('height', Ht * scale);
+  if (focus && W * scale > avail) view.scrollTo({ left: focus.x * scale - avail / 2, behavior: 'smooth' });
+
+  $('msg').textContent = s.msg; $('say').className = s.tone === 'warn' ? 'warn' : '';
+  $('num').textContent = `${D.i + 1}/${D.steps.length}`;
+  $('scrub').max = D.steps.length - 1; $('scrub').value = D.i;
+  $('first').disabled = $('prev').disabled = D.i === 0;
+  $('next').disabled = $('last').disabled = D.i === D.steps.length - 1;
+  $('play').disabled = D.steps.length < 2; $('play').textContent = timer ? 'Pause' : 'Play';
+  $('undo').disabled = !D.undo.length;
+  let h = 0; for (let n = D.tr.root; n && !n.leaf; n = n.kids[0]) h++;
+  $('stats').textContent = `n = ${allKeys(D.tr).length}  h = ${D.tr.root ? h : '–'}`;
+  document.querySelectorAll('.case').forEach(c => c.classList.toggle('live', s.tags.includes(c.dataset.tag)));
+}
+
+const stop = () => { clearInterval(timer); timer = null; };
+const go = i => { D.i = Math.max(0, Math.min(D.steps.length - 1, i)); draw(); };
+function play() {
+  stop();
+  if (D.i === D.steps.length - 1) D.i = 0;
+  timer = setInterval(() => { if (D.i >= D.steps.length - 1) { stop(); draw(); } else go(D.i + 1); }, [2600, 1900, 1300, 850, 500][$('speed').value - 1]);
+  draw();
+}
+function show(steps) { stop(); D.steps = steps; D.i = 0; draw(); if (steps.length > 1) play(); }
+const remember = () => { D.undo.push({ root: clone(D.tr.root), m: D.tr.m, t: D.tr.t }); if (D.undo.length > 60) D.undo.shift(); };
+const opts = () => ({ useSucc: !!$('succ').value, refresh: $('ref').checked });
+function fail(text) { stop(); D.steps = [{ ...still()[0], msg: text, tone: 'warn' }]; D.i = 0; draw(); }
+
+function run(op, keys) {
+  if (!keys) {
+    const raw = $('key').value.trim().split(/[\s,]+/).filter(Boolean);
+    if (!raw.length || raw.some(v => !/^\d{1,3}$/.test(v))) return fail('Enter whole numbers from 0 to 999, separated by spaces or commas.');
+    keys = raw.map(Number); $('key').value = '';
+  }
+  if (op !== 'find') {
+    const have = allKeys(D.tr);
+    if (op === 'ins' && new Set([...have, ...keys]).size > 120) return fail('That would pass 120 keys, which is too wide to read. Delete some or clear the tree.');
+    remember();
+  }
+  selected = null;
+  show(keys.flatMap(k => op === 'ins' ? insert(D.tr, k) : op === 'del' ? remove(D.tr, k, opts()) : search(D.tr, k)));
+}
+function pick(k) { selected = k; $('key').value = k; draw(); }
+
+function runCase(tag, spec, op, k) {
+  remember();
+  const order = CASES[cur].order;
+  D.tr.m = order; D.tr.t = order; $('ord').value = order; theory();
+  D.tr.root = spec ? build(spec) : null;
+  const before = { ...still()[0], msg: `Starting tree. About to ${op === 'i' ? 'insert' : 'delete'} ${k}.`, keys: [k] };
+  const steps = (op === 'i' ? insert : remove)(D.tr, k, { ...opts(), useSucc: false });
+  show([before, ...steps]);
+  document.querySelector('.stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function cases() {
+  const box = $('cases'); box.textContent = '';
+  for (const [title, items] of CASES[cur].groups) {
+    const h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
+    for (const [tag, name, desc, spec, op, k] of items) {
+      const d = document.createElement('div'); d.className = 'case'; d.dataset.tag = tag;
+      d.innerHTML = `<b>${name}</b><span>${desc}</span><button>${op === 'i' ? 'Insert' : 'Delete'} ${k}</button>`;
+      d.querySelector('button').onclick = () => runCase(tag, spec, op, k);
+      box.appendChild(d);
+    }
+  }
+}
+
+function theory() {
+  const tr = D.tr, L = lim(tr), m = tr.m, t = tr.t, q = Math.ceil(m / 2);
+  const rows = r => `<div class="scroll"><table><tbody>${r.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table></div>`;
+  const bound = (b, name) => `<h3>Height bound</h3><p>Let h be the number of edges from root to leaf, and ${name} the minimum branching factor. The root has at least 1 key and depth d ≥ 1 has at least 2${name}<sup>d−1</sup> nodes, each with at least ${name} − 1 keys:</p>
+    <div class="eq">n ≥ 1 + (${name}−1) · Σ<sub>d=1..h</sub> 2${name}<sup>d−1</sup> = 2${name}<sup>h</sup> − 1</div><div class="eq">⇒ h ≤ log<sub>${b}</sub>((n+1)/2)</div><p>Search, insert and delete therefore touch O(h) nodes, that is O(log<sub>${name}</sub> n) disk reads.</p>`;
+  let html;
+  if (cur === 'clrs') html = `<h2>CLRS B-tree, t = ${t}</h2>` + rows([['Keys per non-root node', `t−1 = ${t - 1} to 2t−1 = ${2 * t - 1}`], ['Children of an internal node', 'keys + 1'], ['Leaves', 'all at the same depth']]) +
+    `<h3>Idea</h3><p>Both operations make one downward pass. Insertion never enters a full node, and deletion never enters a node with only t−1 keys, so no repair has to travel back up.</p><p>The price is eagerness: a node may be split or merged even when the operation would not have required it, or when the key turns out to be absent.</p>` + bound(t, 't');
+  else if (cur === 'bt') html = `<h2>B-tree of order m = ${m}</h2>` + rows([['Children', `at most m = ${m}; non-root internal at least ⌈m/2⌉ = ${q}`], ['Keys', `at most ${L.max}; non-root at least ${L.min}`], ['Records', 'stored beside keys in any node'], ['Leaves', 'all at the same depth']]) +
+    `<h3>Insertion</h3><ol><li>Descend to a leaf and insert in sorted order.</li><li>On overflow (m keys), keep the keys left of the median, make a new node from those right of it, and move the median up. For even m this takes the left median.</li><li>Repeat at the parent. A root split creates a new root.</li></ol>
+    <h3>Deletion</h3><ol><li>A key in an internal node is replaced by its predecessor or successor, so removal always happens at a leaf.</li><li>On underflow, borrow from the left sibling, else the right, through the parent.</li><li>Otherwise merge with a sibling and the separator. Repeat at the parent.</li><li>An empty internal root is replaced by its child.</li></ol>` + bound('⌈m/2⌉', 'q');
+  else html = `<h2>B+ tree of order m = ${m}</h2>` + rows([['Internal children', `⌈m/2⌉ = ${q} to m = ${m} (root at least 2)`], ['Internal keys', `${L.min} to ${L.max}, used only for routing`], ['Leaf keys', `⌈(m−1)/2⌉ = ${L.leafMin} to m−1 = ${L.max} (root exempt)`], ['Records', 'only in leaves, which form a linked list'], ['Separator rule', 'left subtree < s ≤ right subtree']]) +
+    `<h3>Where it differs from a B-tree</h3><div class="scroll"><table><thead><tr><th></th><th>B-tree</th><th>B+ tree</th></tr></thead><tbody><tr><th>Leaf split</th><td>median moves up</td><td>separator is copied up</td></tr><tr><th>Leaf merge</th><td>separator comes down</td><td>separator is dropped</td></tr><tr><th>Range query</th><td>in-order traversal</td><td>one search, then follow links</td></tr><tr><th>Fan-out per page</th><td>lower</td><td>higher, no records inside</td></tr></tbody></table></div>
+    <h3>Height bound</h3><p>With h edges and h ≥ 1, there are at least 2⌈m/2⌉<sup>h−1</sup> leaves, so</p><div class="eq">n ≥ 2⌈m/2⌉<sup>h−1</sup> · ⌈(m−1)/2⌉</div><div class="eq">⇒ h ≤ 1 + log<sub>⌈m/2⌉</sub>( n / (2⌈(m−1)/2⌉) )</div><p>Textbooks differ on minimum occupancy and on which half gets the extra key. Check your course's convention before an exam.</p>`;
+  $('theory').innerHTML = html;
+}
+
+function tab(type) {
+  stop(); cur = type; D = docs[type]; selected = null;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === type));
+  const clrs = type === 'clrs';
+  $('ordl').textContent = clrs ? 'Min degree t' : 'Order m';
+  $('ord').innerHTML = (clrs ? [2, 3, 4] : [3, 4, 5, 6, 7]).map(v => `<option>${v}</option>`).join('');
+  $('ord').value = clrs ? D.tr.t : D.tr.m;
+  $('succl').hidden = type !== 'bt'; $('refl').hidden = type !== 'bp';
+  nodeG.textContent = ''; keyG.textContent = ''; els = new Map();
+  cases(); theory(); draw();
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab(b.dataset.t); try { history.replaceState(null, '', '#' + b.dataset.t); } catch (e) {} });
+$('form').onsubmit = e => { e.preventDefault(); run('ins'); };
+$('del').onclick = () => run('del');
+$('find').onclick = () => run('find');
+$('rand').onclick = () => { const have = new Set(allKeys(D.tr)); let k; do k = 1 + Math.floor(Math.random() * 99); while (have.has(k) && have.size < 99); run('ins', [k]); };
+$('rdel').onclick = () => { const a = allKeys(D.tr); if (!a.length) return fail('The tree is already empty.'); run('del', [a[Math.floor(Math.random() * a.length)]]); };
+$('undo').onclick = () => { const u = D.undo.pop(); if (!u) return; stop(); Object.assign(D.tr, u); $('ord').value = cur === 'clrs' ? u.t : u.m; theory(); D.steps = [{ ...still()[0], msg: 'Undone.' }]; D.i = 0; draw(); };
+$('clear').onclick = () => { remember(); D.tr.root = null; show(still()); };
+$('ord').onchange = () => {
+  remember();
+  const v = +$('ord').value, keys = allKeys(D.tr);
+  D.tr.m = D.tr.t = v; D.tr.root = null; keys.forEach(k => insert(D.tr, k)); theory();
+  stop(); D.steps = [{ ...still()[0], msg: `Rebuilt by inserting the ${keys.length} current keys in ascending order.` }]; D.i = 0; draw();
+};
+$('first').onclick = () => { stop(); go(0); };
+$('prev').onclick = () => { stop(); go(D.i - 1); };
+$('next').onclick = () => { stop(); go(D.i + 1); };
+$('last').onclick = () => { stop(); go(D.steps.length - 1); };
+$('play').onclick = () => { if (timer) { stop(); draw(); } else play(); };
+$('scrub').oninput = e => { stop(); go(+e.target.value); };
+$('speed').onchange = () => { if (timer) play(); };
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') { stop(); go(D.i - 1); }
+  if (e.key === 'ArrowRight') { stop(); go(D.i + 1); }
+});
+window.addEventListener('resize', draw);
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (docs[h] && h !== cur) tab(h); });
+tab(docs[location.hash.slice(1)] ? location.hash.slice(1) : 'bt');
+</script>
+
+</body></html>

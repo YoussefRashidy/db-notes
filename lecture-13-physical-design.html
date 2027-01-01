@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physical Database Design and Tuning — Study Notes</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --sidebar-bg: #ffffff;
+      --text: #1e293b;
+      --text-muted: #475569;
+      --heading: #0f172a;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-text: #1d4ed8;
+      --yellow-bg: #fefce8;
+      --yellow-border: #eab308;
+      --yellow-title: #854d0e;
+      --yellow-text: #422006;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --code-kw: #93c5fd;
+      --code-fn: #fcd34d;
+      --code-border: #334155;
+      --inline-code-bg: #eef2f6;
+      --inline-code-text: #0f172a;
+      --hit-bg: #fde047;
+      --hit-current-bg: #fb923c;
+      --hit-text: #0f172a;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --sidebar-w: 290px;
+      --base-font-size: 16px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-subtle: #1e293b;
+      --sidebar-bg: #111827;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --heading: #f8fafc;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-text: #93c5fd;
+      --yellow-bg: rgba(234, 179, 8, 0.13);
+      --yellow-border: #eab308;
+      --yellow-title: #fde047;
+      --yellow-text: #fef9c3;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --code-kw: #7dd3fc;
+      --code-fn: #fde047;
+      --code-border: #1e293b;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #f1f5f9;
+      --hit-bg: #ca8a04;
+      --hit-current-bg: #ea580c;
+      --hit-text: #ffffff;
+      --success: #4ade80;
+      --success-soft: rgba(22, 163, 74, 0.18);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: var(--base-font-size);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top reading progress bar */
+    .read-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0%;
+      height: 3px;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Mobile top bar */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .mobile-bar-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--heading);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.68rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--accent);
+    }
+
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Layout shell */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 500;
+      overflow-y: auto;
+      padding: 1.25rem 1rem 1.5rem;
+    }
+
+    .sidebar-header {
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.9rem;
+    }
+
+    .sidebar-brand {
+      font-size: 1rem;
+      font-weight: 750;
+      color: var(--heading);
+      line-height: 1.3;
+      margin: 0 0 0.65rem;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .font-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .font-group button {
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.35rem 0.55rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .font-group button:last-child {
+      border-right: none;
+    }
+
+    .font-group button:hover {
+      background: var(--surface-subtle);
+    }
+
+    /* Search box */
+    .search-panel {
+      margin-bottom: 0.95rem;
+      padding-bottom: 0.95rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-input-wrap {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.84rem;
+    }
+
+    .search-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+
+    .search-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.45rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      min-height: 1.5rem;
+    }
+
+    .search-nav {
+      display: inline-flex;
+      gap: 0.25rem;
+    }
+
+    .search-nav button {
+      padding: 0.18rem 0.45rem;
+      font-size: 0.75rem;
+    }
+
+    /* Review progress */
+    .review-box {
+      margin-bottom: 0.95rem;
+      padding: 0.65rem 0.75rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .review-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+      color: var(--heading);
+    }
+
+    .review-bar-track {
+      height: 6px;
+      background: var(--border-strong);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .review-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .yellow-jump-btn {
+      width: 100%;
+      margin-bottom: 0.95rem;
+      justify-content: space-between;
+      background: var(--yellow-bg);
+      border-color: var(--yellow-border);
+      color: var(--yellow-title);
+    }
+
+    .yellow-jump-btn:hover {
+      background: var(--yellow-bg);
+      filter: brightness(0.97);
+    }
+
+    /* Navigation list */
+    .nav-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0 0 0.45rem 0.35rem;
+    }
+
+    .toc {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc > li {
+      margin-bottom: 0.2rem;
+    }
+
+    .toc-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .toc-check {
+      accent-color: var(--success);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .toc a {
+      display: block;
+      flex: 1;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 6px;
+      line-height: 1.35;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .toc > li > .toc-row > a {
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .toc a:hover {
+      background: var(--surface-subtle);
+      color: var(--heading);
+    }
+
+    .toc a.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 650;
+    }
+
+    .toc-sub {
+      list-style: none;
+      margin: 0.12rem 0 0.45rem 1.25rem;
+      padding: 0 0 0 0.65rem;
+      border-left: 1px solid var(--border);
+    }
+
+    .toc-sub li {
+      margin-bottom: 0.1rem;
+    }
+
+    .toc-sub a {
+      font-size: 0.82rem;
+      padding: 0.24rem 0.5rem;
+    }
+
+    /* Overlay for mobile sidebar */
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      z-index: 450;
+    }
+
+    /* Main content area */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 2.5rem 2.25rem 5rem;
+      min-width: 0;
+    }
+
+    .content-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    /* Document Hero Header */
+    .doc-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem 2.1rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+    }
+
+    .doc-header h1 {
+      margin: 0 0 0.85rem;
+      font-size: 1.95rem;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+      color: var(--heading);
+    }
+
+    .doc-intro {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    /* Sections */
+    .study-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.85rem 2.1rem;
+      margin-bottom: 1.85rem;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 1.5rem;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.85rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 2px solid var(--border);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.42rem;
+      line-height: 1.3;
+      color: var(--heading);
+      letter-spacing: -0.015em;
+    }
+
+    .reviewed-btn {
+      flex-shrink: 0;
+      font-size: 0.78rem;
+      padding: 0.34rem 0.65rem;
+    }
+
+    .reviewed-btn.is-reviewed {
+      background: var(--success-soft);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .subsection {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      scroll-margin-top: 1.5rem;
+    }
+
+    .subsection:first-of-type {
+      margin-top: 1.35rem;
+    }
+
+    h3 {
+      margin: 0 0 0.8rem;
+      font-size: 1.13rem;
+      line-height: 1.35;
+      color: var(--heading);
+    }
+
+    p {
+      margin: 0 0 0.9rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0 1.15rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.94rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--surface-subtle);
+      color: var(--heading);
+      font-weight: 700;
+      padding: 0.8rem 1rem;
+      border-bottom: 1px solid var(--border-strong);
+      vertical-align: top;
+    }
+
+    tbody td {
+      padding: 0.82rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    .col-key {
+      width: 28%;
+      font-weight: 650;
+      color: var(--heading);
+    }
+
+    .cell-list {
+      margin: 0 0 0.85rem;
+      padding-left: 1.3rem;
+    }
+
+    .cell-list li {
+      margin-bottom: 0.3rem;
+    }
+
+    .cell-note {
+      margin: 0.45rem 0 0;
+      padding-top: 0.55rem;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 0.9rem;
+    }
+
+    .cell-note p {
+      margin: 0 0 0.45rem;
+    }
+
+    .cell-note p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Yellow boxes (corrections and additions) */
+    .yellow-box {
+      margin: 1.15rem 0 0.35rem;
+      padding: 1rem 1.2rem;
+      background: var(--yellow-bg);
+      border: 1px solid var(--yellow-border);
+      border-left: 5px solid var(--yellow-border);
+      border-radius: 10px;
+      color: var(--yellow-text);
+      font-size: 0.95rem;
+      transition: box-shadow 0.25s ease;
+    }
+
+    .yellow-box.pulse {
+      box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.4);
+    }
+
+    .yellow-lead {
+      font-weight: 750;
+      color: var(--yellow-title);
+    }
+
+    .yellow-list {
+      margin: 0.65rem 0 0;
+      padding-left: 1.25rem;
+    }
+
+    .yellow-list li {
+      margin-bottom: 0.5rem;
+    }
+
+    .yellow-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Definition / labeled callout rows */
+    .concept-card {
+      margin: 0.75rem 0;
+      padding: 0.85rem 1.05rem;
+      background: var(--surface-subtle);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+    }
+
+    .concept-label {
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    /* Guidelines list */
+    .guideline-list {
+      list-style: none;
+      margin: 0.75rem 0 1rem;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .guideline-list li {
+      position: relative;
+      padding: 0.68rem 0.95rem 0.68rem 2.15rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .guideline-list li::before {
+      content: "\2022";
+      position: absolute;
+      left: 0.95rem;
+      color: var(--accent);
+      font-weight: 900;
+      font-size: 1.1rem;
+      line-height: 1.5;
+    }
+
+    /* Inline code / keywords */
+    code.inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.88em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      padding: 0.1rem 0.34rem;
+      border-radius: 4px;
+    }
+
+    /* Math rendering without external libraries */
+    .math-inline {
+      font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+      font-size: 1.03em;
+      white-space: nowrap;
+    }
+
+    .math-display {
+      margin: 0.95rem 0 0.2rem;
+      padding: 0.85rem 1rem;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      border-radius: 8px;
+      text-align: center;
+      overflow-x: auto;
+      font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+      font-size: 1.18rem;
+      color: var(--yellow-text);
+    }
+
+    [data-theme="dark"] .math-display {
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .math-expr {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.18em;
+      white-space: nowrap;
+    }
+
+    .math-sum {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      vertical-align: middle;
+      margin-right: 0.1em;
+    }
+
+    .sum-sym {
+      font-size: 1.55em;
+      font-style: normal;
+      line-height: 0.95;
+    }
+
+    .sum-sub {
+      font-size: 0.72em;
+      margin-top: 0.05em;
+    }
+
+    .math-op {
+      margin: 0 0.35em;
+    }
+
+    .supsub {
+      display: inline-flex;
+      flex-direction: column;
+      vertical-align: -0.25em;
+      line-height: 0.85;
+      font-size: 0.72em;
+      margin-left: 0.05em;
+    }
+
+    /* SQL code blocks */
+    .code-card {
+      margin: 0.9rem 0 1.05rem;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--code-border);
+      background: var(--code-bg);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.9rem;
+      background: rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid var(--code-border);
+      color: #94a3b8;
+      font-size: 0.76rem;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .copy-btn {
+      padding: 0.22rem 0.55rem;
+      border: 1px solid #475569;
+      background: transparent;
+      color: #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    pre {
+      margin: 0;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: var(--code-text);
+    }
+
+    .sql-kw {
+      color: var(--code-kw);
+      font-weight: 600;
+    }
+
+    .sql-fn {
+      color: var(--code-fn);
+    }
+
+    .sql-stmt {
+      display: block;
+      padding: 0.35rem 0.55rem;
+      margin: -0.2rem -0.55rem;
+      border-radius: 6px;
+      border-left: 3px solid transparent;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Step-through bar for Section 4.1 */
+    .step-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      padding: 0.65rem 0.9rem;
+      margin: 0.85rem 0 1rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      font-size: 0.84rem;
+    }
+
+    .step-status {
+      font-weight: 650;
+      color: var(--heading);
+    }
+
+    .step-btns {
+      display: inline-flex;
+      gap: 0.4rem;
+    }
+
+    .step-active-card {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+
+    .step-active-text {
+      background: var(--accent-soft);
+      border-radius: 6px;
+      padding: 0.45rem 0.7rem;
+      margin-left: -0.7rem;
+      margin-right: -0.7rem;
+      transition: background 0.2s ease;
+    }
+
+    .sql-stmt.step-active-stmt {
+      background: rgba(96, 165, 250, 0.16);
+      border-left-color: #60a5fa;
+    }
+
+    /* Search highlights */
+    mark.search-hit {
+      background: var(--hit-bg);
+      color: var(--hit-text);
+      padding: 0 0.1rem;
+      border-radius: 3px;
+    }
+
+    mark.search-hit.current {
+      background: var(--hit-current-bg);
+      color: #ffffff;
+      box-shadow: 0 0 0 2px var(--hit-current-bg);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 960px) {
+      .mobile-bar {
+        display: flex;
+      }
+
+      .sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.22s ease;
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-overlay.open {
+        display: block;
+      }
+
+      .main {
+        margin-left: 0;
+        padding: 1.4rem 1rem 4rem;
+      }
+
+      .doc-header,
+      .study-section {
+        padding: 1.35rem 1.2rem;
+      }
+
+      .doc-header h1 {
+        font-size: 1.55rem;
+      }
+
+      .section-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .col-key {
+        width: 34%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="read-progress" id="readProgress" aria-hidden="true"></div>
+
+  <header class="mobile-bar">
+    <button type="button" class="icon-btn" id="menuToggle" aria-label="Open navigation sidebar" aria-expanded="false">
+      &#9776; Menu
+    </button>
+    <div class="mobile-bar-title">Physical Database Design and Tuning</div>
+    <button type="button" class="icon-btn" id="mobileThemeToggle" aria-label="Toggle color theme">Theme</button>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Study navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">Physical Database Design and Tuning</div>
+        <div class="toolbar-row">
+          <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">Dark mode</button>
+          <div class="font-group" role="group" aria-label="Font size controls">
+            <button type="button" id="fontDec" title="Decrease font size">A&minus;</button>
+            <button type="button" id="fontReset" title="Reset font size">A</button>
+            <button type="button" id="fontInc" title="Increase font size">A+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="search-panel">
+        <div class="search-input-wrap">
+          <input type="search" id="searchInput" class="search-input" placeholder="Find in notes..." aria-label="Find text in notes" />
+          <button type="button" class="icon-btn" id="searchClear" aria-label="Clear search">&times;</button>
+        </div>
+        <div class="search-meta">
+          <span id="searchCount">Type to highlight</span>
+          <div class="search-nav">
+            <button type="button" class="icon-btn" id="searchPrev" disabled aria-label="Previous match">&uarr;</button>
+            <button type="button" class="icon-btn" id="searchNext" disabled aria-label="Next match">&darr;</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-box">
+        <div class="review-top">
+          <span>Sections reviewed</span>
+          <span id="reviewText">0 / 4</span>
+        </div>
+        <div class="review-bar-track">
+          <div class="review-bar-fill" id="reviewFill"></div>
+        </div>
+      </div>
+
+      <button type="button" class="icon-btn yellow-jump-btn" id="yellowJumpBtn">
+        <span>Jump to yellow box</span>
+        <span id="yellowCounter">0 / 4</span>
+      </button>
+
+      <div class="nav-label">Contents</div>
+      <nav aria-label="Table of contents">
+        <ul class="toc">
+          <li>
+            <div class="toc-row">
+              <input type="checkbox" class="toc-check" data-review-sec="sec-1" aria-label="Mark section 1 reviewed" />
+              <a href="#sec-1">1. What influences physical design</a>
+            </div>
+            <ul class="toc-sub">
+              <li><a href="#sec-1-1">1.1 Queries and transactions</a></li>
+              <li><a href="#sec-1-2">1.2 Frequency of invocation</a></li>
+              <li><a href="#sec-1-3">1.3 Time constraints</a></li>
+              <li><a href="#sec-1-4">1.4 Update frequency</a></li>
+              <li><a href="#sec-1-5">1.5 Uniqueness constraints</a></li>
+            </ul>
+          </li>
+          <li>
+            <div class="toc-row">
+              <input type="checkbox" class="toc-check" data-review-sec="sec-2" aria-label="Mark section 2 reviewed" />
+              <a href="#sec-2">2. Design decisions</a>
+            </div>
+            <ul class="toc-sub">
+              <li><a href="#sec-2-1">2.1 The five indexing questions</a></li>
+              <li><a href="#sec-2-2">2.2 Denormalization</a></li>
+            </ul>
+          </li>
+          <li>
+            <div class="toc-row">
+              <input type="checkbox" class="toc-check" data-review-sec="sec-3" aria-label="Mark section 3 reviewed" />
+              <a href="#sec-3">3. Database tuning</a>
+            </div>
+            <ul class="toc-sub">
+              <li><a href="#sec-3-1">3.1 Statistics</a></li>
+              <li><a href="#sec-3-2">3.2 System-level problems</a></li>
+              <li><a href="#sec-3-3">3.3 Tuning indexes</a></li>
+              <li><a href="#sec-3-4">3.4 Tuning the design</a></li>
+            </ul>
+          </li>
+          <li>
+            <div class="toc-row">
+              <input type="checkbox" class="toc-check" data-review-sec="sec-4" aria-label="Mark section 4 reviewed" />
+              <a href="#sec-4">4. Query tuning</a>
+            </div>
+            <ul class="toc-sub">
+              <li><a href="#sec-4-1">4.1 Correlated subquery &rarr; temporary table</a></li>
+              <li><a href="#sec-4-2">4.2 Guidelines</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <div class="content-wrap">
+        <header class="doc-header">
+          <h1>Physical Database Design and Tuning</h1>
+          <p class="doc-intro">
+            Lecture 13 notes. Parts 1 and 2 merge the slides with textbook &sect;17.7.1-17.7.2. Parts 3 and 4 come from the slides, since the textbook excerpt stops at dynamic hashing. Yellow boxes mark corrections and additions.
+          </p>
+        </header>
+
+        <!-- SECTION 1 -->
+        <section class="study-section" id="sec-1">
+          <div class="section-head">
+            <h2>1. What influences physical design</h2>
+            <button type="button" class="icon-btn reviewed-btn" data-review-btn="sec-1">Mark reviewed</button>
+          </div>
+          <p>
+            Physical design chooses how data is structured in storage so that it performs well. A conceptual schema admits many physical designs, and they cannot be compared without the job mix: the queries, transactions and applications expected to run.
+          </p>
+
+          <div class="subsection" id="sec-1-1">
+            <h3>1.1 Queries and transactions</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">For each retrieval query</th>
+                    <th scope="col">For each update operation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <ol class="cell-list">
+                        <li>Relations (files) accessed</li>
+                        <li>Attributes in selection conditions</li>
+                        <li>Type of condition: equality, inequality or range</li>
+                        <li>Attributes in join conditions</li>
+                        <li>Attributes retrieved</li>
+                      </ol>
+                      <div class="cell-note">
+                        <p>Items 2 and 4 are candidates for access structures (index, hash key, sort order).</p>
+                      </div>
+                    </td>
+                    <td>
+                      <ol class="cell-list">
+                        <li>Relations updated</li>
+                        <li>Operation: insert, update or delete</li>
+                        <li>Attributes in the selection condition of a delete or update</li>
+                        <li>Attributes whose values change</li>
+                      </ol>
+                      <div class="cell-note">
+                        <p>Item 3: candidates for access structures (to locate records).</p>
+                        <p>Item 4: candidates for avoiding them (changes must be propagated).</p>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="yellow-box" data-yellow-box>
+              <span class="yellow-lead">Slide error (slide 2):</span> it says items 2 and 3 are the candidates. Item 3 is a kind of condition, not a set of attributes. The textbook says 2 and 4 (selection and join attributes).
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-1-2">
+            <h3>1.2 Frequency of invocation</h3>
+            <p>
+              Estimate how often each query and transaction runs. Then, for each attribute, add up the runs of all those that search or join on it. Attributes with high totals are the first candidates for indexes.
+            </p>
+            <div class="concept-card">
+              <span class="concept-label">Example:</span> if Q1 runs 850 times a day and update U1 runs 50 times, and both locate rows by Ssn, then Ssn is used <span class="math-inline">850 + 50 = 900</span> times a day.
+            </div>
+            <div class="concept-card">
+              <span class="concept-label">80-20 rule:</span> about 80% of the processing is due to about 20% of the queries and transactions, so identifying that important 20% is usually enough.
+            </div>
+            <div class="yellow-box" data-yellow-box>
+              <span class="yellow-lead">Slide wording (slide 4):</span> "20% of the data is accessed 80% of the time" is a different statement. The textbook's rule is about queries and transactions.
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-1-3">
+            <h3>1.3 Time constraints</h3>
+            <p>
+              <span class="concept-label">Example:</span> T must finish within 5 s in 95% of invocations and never exceed 20 s. Selection attributes of such queries get higher priority for the primary access structure, generally the most efficient way to locate records.
+            </p>
+          </div>
+
+          <div class="subsection" id="sec-1-4">
+            <h3>1.4 Update frequency</h3>
+            <p>
+              A frequently updated file should have as few access paths as possible. With 10 indexes on 10 attributes, every insert must maintain all 10.
+            </p>
+          </div>
+
+          <div class="subsection" id="sec-1-5">
+            <h3>1.5 Uniqueness constraints</h3>
+            <p>
+              Put an access path on every candidate key (primary key or unique attribute set). Uniqueness can then be checked in the index alone: since every value appears in its leaf nodes. If a new record's value is already there, reject the insert.
+            </p>
+          </div>
+        </section>
+
+        <!-- SECTION 2 -->
+        <section class="study-section" id="sec-2">
+          <div class="section-head">
+            <h2>2. Design decisions</h2>
+            <button type="button" class="icon-btn reviewed-btn" data-review-btn="sec-2">Mark reviewed</button>
+          </div>
+          <p>
+            Usually each base relation is one physical file. The access path choices are its primary file organization and the attributes to index, singly or as composites. It can have at most one primary or clustering index (the file is physically ordered on that attribute) and any number of secondary indexes. It is a primary index if the ordering attribute is a key and a clustering index otherwise. In most RDBMSs clustering is specified with the keyword <code class="inline">CLUSTER</code>. Indexes speed up selections and joins but add cost to inserts, deletes and updates.
+          </p>
+
+          <div class="subsection" id="sec-2-1">
+            <h3>2.1 The five indexing questions</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-key">Question</th>
+                    <th scope="col">Rule</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="col-key">Index this attribute at all?</td>
+                    <td>It is a key, or some query uses it in a selection (equality or range) or join. Some queries can be answered from indexes alone.</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Single or composite?</td>
+                    <td>Composite if several attributes of one relation appear together in queries. Order matters: (Garment_style_#, Color) serves colours within a style, not styles within a colour.</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Clustered?</td>
+                    <td>With several indexes, choose the clustering one by which attribute most needs the file kept in order. Range queries gain the most. With several range attributes, compare the benefits. A composite clustering index, e.g. (Zip code, Store id, Product id), can help reports. An index used for index-only queries should not be the clustered one, since clustering pays off when records are fetched.</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Hash or B<sup>+</sup>-tree?</td>
+                    <td>B<sup>+</sup>-tree: equality and range. Hash: equality only (useful in joins), no range queries. RDBMSs generally use B<sup>+</sup>-trees; some also provide ISAM and hash indexes.</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Dynamic hashing for the file?</td>
+                    <td>Suits very volatile files that keep growing and shrinking. Not offered by many commercial RDBMSs.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="yellow-box" data-yellow-box>
+              <p>
+                <span class="yellow-lead">Addition (not in slides or excerpt):</span> when does an index pay off? For an index <span class="math-inline"><i>I</i></span>, let <span class="math-inline"><i>f</i><sub><i>q</i></sub></span> be the rate of query <span class="math-inline"><i>q</i></span>, <span class="math-inline"><i>C</i><sub><i>q</i></sub></span> its cost without <span class="math-inline"><i>I</i></span>, <span class="math-inline"><i>C</i><span class="supsub"><span>&prime;</span><span><i>q</i></span></span></span> its cost with <span class="math-inline"><i>I</i></span>, <span class="math-inline"><i>f</i><sub><i>u</i></sub></span> the rate of update <span class="math-inline"><i>u</i></span>, and <span class="math-inline"><i>M</i><sub><i>u</i></sub></span> the maintenance cost <span class="math-inline"><i>I</i></span> adds to <span class="math-inline"><i>u</i></span>. Ignoring storage and interaction between indexes, <span class="math-inline"><i>I</i></span> is worthwhile iff
+              </p>
+              <div class="math-display" role="math" aria-label="Sum over q of f sub q times (C sub q minus C prime sub q) is greater than sum over u of f sub u times M sub u">
+                <span class="math-expr">
+                  <span class="math-sum"><span class="sum-sym">&sum;</span><span class="sum-sub"><i>q</i></span></span>
+                  <span><i>f</i><sub><i>q</i></sub>(<i>C</i><sub><i>q</i></sub> &minus; <i>C</i><span class="supsub"><span>&prime;</span><span><i>q</i></span></span>)</span>
+                  <span class="math-op">&gt;</span>
+                  <span class="math-sum"><span class="sum-sym">&sum;</span><span class="sum-sub"><i>u</i></span></span>
+                  <span><i>f</i><sub><i>u</i></sub><i>M</i><sub><i>u</i></sub></span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-2-2">
+            <h3>2.2 Denormalization</h3>
+            <p>
+              Normalization separates attributes into tables to minimize redundancy and so avoid update anomalies. Denormalization deliberately copies attributes into a table so that a frequent query avoids a join. The trade-off is faster reads against extra updates to keep the copies consistent.
+            </p>
+          </div>
+        </section>
+
+        <!-- SECTION 3 -->
+        <section class="study-section" id="sec-3">
+          <div class="section-head">
+            <h2>3. Database tuning</h2>
+            <button type="button" class="icon-btn reviewed-btn" data-review-btn="sec-3">Mark reviewed</button>
+          </div>
+          <p>
+            Tuning is the continual revision of the physical design based on monitoring actual resource use and internal DBMS processing (such as query optimization), to expose bottlenecks such as contention for data or devices. Goals: faster applications, lower response time, higher throughput.
+          </p>
+
+          <div class="subsection" id="sec-3-1">
+            <h3>3.1 Statistics</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-key">Source</th>
+                    <th scope="col">What is collected</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="col-key">DBMS internal</td>
+                    <td>Table sizes; distinct values per column; submissions of each query or transaction per interval; time per processing phase</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Storage</td>
+                    <td>Allocation to tablespaces, index spaces, buffer pools</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">I/O and devices</td>
+                    <td>Total read/write (paging) activity</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Query processing</td>
+                    <td>Execution and optimization times</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Locking and logging</td>
+                    <td>Rates of each lock type, throughput, log activity</td>
+                  </tr>
+                  <tr>
+                    <td class="col-key">Indexes</td>
+                    <td>Number of levels, non-contiguous leaf pages, etc.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-3-2">
+            <h3>3.2 System-level problems</h3>
+            <p>
+              Lock contention (to raise concurrency), logging and dumping overhead, buffer size, process scheduling, and allocation of disks, RAM and processes. The DBA handles these through DBMS parameters, device configuration and OS parameters.
+            </p>
+          </div>
+
+          <div class="subsection" id="sec-3-3">
+            <h3>3.3 Tuning indexes</h3>
+            <div class="concept-card">
+              <span class="concept-label">Symptoms:</span> a query is slow for lack of an index; an index is never used; an index on a frequently changing attribute costs too much.
+            </div>
+            <div class="concept-card">
+              <span class="concept-label">Remedies:</span> drop or create indexes; switch between clustered and non-clustered; rebuild. Rebuilding reclaims space wasted after many deletions and removes overflows after many insertions. Rebuilding a clustered index reorganizes the whole table.
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-3-4">
+            <h3>3.4 Tuning the design</h3>
+            <p>
+              When requirements change, revise the conceptual schema if needed, then the logical and physical designs.
+            </p>
+            <div class="concept-card">
+              <span class="concept-label">Denormalize:</span> join tables, or repeat attributes, when they are often needed together.
+            </div>
+            <div class="concept-card">
+              <span class="concept-label">Switch decompositions:</span> replace one 3NF/BCNF design with another.
+            </div>
+            <div class="concept-card">
+              <span class="concept-label">Vertical partitioning:</span> split R(K, A, B, C, D) into R1(K, A, B) and R2(<u>K</u>, C, D). Repeating K keeps the join lossless. E.g. a large (say 100,000-row) EMPLOYEE &rarr; (Ssn, Name, Phone) and (Ssn, Grade, Salary) when the two groups are queried separately and at very different rates.
+            </div>
+            <div class="concept-card">
+              <span class="concept-label">Horizontal partitioning:</span> same columns, disjoint rows, e.g. one sales table per product line. A query over all products must visit every partition and combine results.
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4 -->
+        <section class="study-section" id="sec-4">
+          <div class="section-head">
+            <h2>4. Query tuning</h2>
+            <button type="button" class="icon-btn reviewed-btn" data-review-btn="sec-4">Mark reviewed</button>
+          </div>
+          <p>
+            Tune a query when it does too many disk accesses or its plan ignores relevant indexes.
+          </p>
+
+          <div class="subsection" id="sec-4-1">
+            <h3>4.1 Correlated subquery &rarr; temporary table</h3>
+
+            <div class="step-controls" role="region" aria-label="Step through query rewrite">
+              <span class="step-status" id="stepStatus">Step-through: All visible (0 / 3)</span>
+              <div class="step-btns">
+                <button type="button" class="icon-btn" id="stepBack" disabled>&larr; Back</button>
+                <button type="button" class="icon-btn" id="stepNext">Next &rarr;</button>
+                <button type="button" class="icon-btn" id="stepReset" disabled>Reset</button>
+              </div>
+            </div>
+
+            <p>Highest-paid employee(s) in each department:</p>
+
+            <div class="code-card" id="stepCard1">
+              <div class="code-head">
+                <span>SQL</span>
+                <button type="button" class="copy-btn" data-copy-target="sql1">Copy</button>
+              </div>
+              <pre><code id="sql1"><span class="sql-kw">SELECT</span> Ssn
+<span class="sql-kw">FROM</span>   EMPLOYEE E
+<span class="sql-kw">WHERE</span>  Salary = (<span class="sql-kw">SELECT</span> <span class="sql-fn">MAX</span>(Salary) <span class="sql-kw">FROM</span> EMPLOYEE M
+                 <span class="sql-kw">WHERE</span> M.Dno = E.Dno);</code></pre>
+            </div>
+
+            <p id="stepText1">
+              Evaluated naively, this scans M once per tuple of E: <span class="math-inline"><i>O</i>(<i>n</i><sup>2</sup>)</span> tuple comparisons for <span class="math-inline"><i>n</i></span> employees. Computing each maximum once is cheaper:
+            </p>
+
+            <div class="code-card" id="stepCard2">
+              <div class="code-head">
+                <span>SQL</span>
+                <button type="button" class="copy-btn" data-copy-target="sql2">Copy</button>
+              </div>
+              <pre><code id="sql2"><span class="sql-stmt" id="stepStmt2"><span class="sql-kw">SELECT</span> <span class="sql-fn">MAX</span>(Salary) <span class="sql-kw">AS</span> High_salary, Dno <span class="sql-kw">INTO</span> TEMP
+<span class="sql-kw">FROM</span>   EMPLOYEE
+<span class="sql-kw">GROUP BY</span> Dno;</span>
+<span class="sql-stmt" id="stepStmt3"><span class="sql-kw">SELECT</span> EMPLOYEE.Ssn
+<span class="sql-kw">FROM</span>   EMPLOYEE, TEMP
+<span class="sql-kw">WHERE</span>  EMPLOYEE.Salary = TEMP.High_salary
+<span class="sql-kw">AND</span>    EMPLOYEE.Dno = TEMP.Dno;</span></code></pre>
+            </div>
+          </div>
+
+          <div class="subsection" id="sec-4-2">
+            <h3>4.2 Guidelines</h3>
+            <ul class="guideline-list">
+              <li>Among possible join conditions, prefer one using a clustering index; avoid string comparisons.</li>
+              <li>Remove redundant <code class="inline">DISTINCT</code>s, which cost a duplicate-elimination step.</li>
+              <li><code class="inline">FROM</code> order may matter: scan the smaller relation and probe the larger through an index.</li>
+              <li>Some optimizers handle nested queries worse than the un-nested form.</li>
+              <li>Query base tables directly when a join view is more than the query needs.</li>
+              <li><code class="inline">OR</code> across attributes may defeat indexes: rewrite as a <code class="inline">UNION</code> of queries, each using one index.</li>
+              <li>Turn <code class="inline">NOT</code> conditions into positive ones.</li>
+              <li>Replace subqueries using <code class="inline">IN</code>, <code class="inline">= ANY</code>, <code class="inline">= SOME</code>, <code class="inline">= ALL</code> with joins.</li>
+              <li>With an equijoin, a range predicate on the join attribute of one table can be repeated on the other.</li>
+              <li>Rewrite <code class="inline">WHERE</code> conditions so that composite indexes can be used.</li>
+            </ul>
+
+            <div class="yellow-box" data-yellow-box>
+              <div class="yellow-lead">Caveats (my additions).</div>
+              <ul class="yellow-list">
+                <li><strong>OR &rarr; UNION:</strong> UNION also removes duplicate rows, so select a key to keep the result the same.</li>
+                <li><strong>IN / = ANY &rarr; join:</strong> a join can repeat outer rows if the inner values are not unique.</li>
+                <li><strong>= ALL</strong> is not generally a join. It is a universal condition (and true on an empty set), so treat the slide's claim with suspicion.</li>
+                <li>Modern cost-based optimizers often reorder joins and un-nest queries themselves. DISTINCT may use hashing instead of sorting. Check the actual plan (EXPLAIN).</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* Safe storage helpers */
+      function storeGet(key, fallback) {
+        try {
+          var v = localStorage.getItem(key);
+          return v === null ? fallback : v;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function storeSet(key, val) {
+        try {
+          localStorage.setItem(key, val);
+        } catch (e) {
+          /* ignore storage restrictions */
+        }
+      }
+
+      /* Theme toggle */
+      var themeToggle = document.getElementById('themeToggle');
+      var mobileThemeToggle = document.getElementById('mobileThemeToggle');
+
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          themeToggle.textContent = 'Light mode';
+          mobileThemeToggle.textContent = 'Light';
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          themeToggle.textContent = 'Dark mode';
+          mobileThemeToggle.textContent = 'Dark';
+        }
+        storeSet('pdb_theme', theme);
+      }
+
+      var savedTheme = storeGet('pdb_theme', 'light');
+      applyTheme(savedTheme);
+
+      function toggleTheme() {
+        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        applyTheme(isDark ? 'light' : 'dark');
+      }
+
+      themeToggle.addEventListener('click', toggleTheme);
+      mobileThemeToggle.addEventListener('click', toggleTheme);
+
+      /* Font size controls */
+      var fontSize = parseInt(storeGet('pdb_font_size', '16'), 10);
+      if (isNaN(fontSize) || fontSize < 14 || fontSize > 20) fontSize = 16;
+
+      function applyFontSize(size) {
+        fontSize = Math.max(14, Math.min(20, size));
+        document.documentElement.style.setProperty('--base-font-size', fontSize + 'px');
+        storeSet('pdb_font_size', String(fontSize));
+      }
+
+      applyFontSize(fontSize);
+      document.getElementById('fontDec').addEventListener('click', function () { applyFontSize(fontSize - 1); });
+      document.getElementById('fontReset').addEventListener('click', function () { applyFontSize(16); });
+      document.getElementById('fontInc').addEventListener('click', function () { applyFontSize(fontSize + 1); });
+
+      /* Mobile sidebar drawer */
+      var sidebar = document.getElementById('sidebar');
+      var overlay = document.getElementById('sidebarOverlay');
+      var menuToggle = document.getElementById('menuToggle');
+
+      function setSidebarOpen(open) {
+        sidebar.classList.toggle('open', open);
+        overlay.classList.toggle('open', open);
+        menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      menuToggle.addEventListener('click', function () {
+        setSidebarOpen(!sidebar.classList.contains('open'));
+      });
+      overlay.addEventListener('click', function () { setSidebarOpen(false); });
+
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+      tocLinks.forEach(function (link) {
+        link.addEventListener('click', function () {
+          if (window.innerWidth <= 960) setSidebarOpen(false);
+        });
+      });
+
+      /* Reading progress bar & scrollspy */
+      var readProgress = document.getElementById('readProgress');
+      var targets = tocLinks.map(function (a) {
+        var id = a.getAttribute('href').slice(1);
+        return { id: id, link: a, el: document.getElementById(id) };
+      }).filter(function (item) { return item.el; });
+
+      function updateScrollUI() {
+        var docH = document.documentElement.scrollHeight - window.innerHeight;
+        var pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+        readProgress.style.width = pct + '%';
+
+        var active = targets[0];
+        var threshold = window.scrollY + 130;
+        for (var i = 0; i < targets.length; i++) {
+          var top = targets[i].el.getBoundingClientRect().top + window.scrollY;
+          if (top <= threshold) {
+            active = targets[i];
+          }
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 20) {
+          active = targets[targets.length - 1];
+        }
+        targets.forEach(function (t) {
+          t.link.classList.toggle('active', t === active);
+        });
+      }
+
+      window.addEventListener('scroll', updateScrollUI, { passive: true });
+      window.addEventListener('resize', updateScrollUI);
+      updateScrollUI();
+
+      /* Section reviewed checkboxes & buttons */
+      var sectionIds = ['sec-1', 'sec-2', 'sec-3', 'sec-4'];
+      var reviewedMap = {};
+      try {
+        reviewedMap = JSON.parse(storeGet('pdb_reviewed', '{}')) || {};
+      } catch (e) {
+        reviewedMap = {};
+      }
+
+      var reviewText = document.getElementById('reviewText');
+      var reviewFill = document.getElementById('reviewFill');
+
+      function syncReviewedUI() {
+        var done = 0;
+        sectionIds.forEach(function (id) {
+          var isDone = Boolean(reviewedMap[id]);
+          if (isDone) done++;
+          var cb = document.querySelector('[data-review-sec="' + id + '"]');
+          var btn = document.querySelector('[data-review-btn="' + id + '"]');
+          if (cb) cb.checked = isDone;
+          if (btn) {
+            btn.classList.toggle('is-reviewed', isDone);
+            btn.textContent = isDone ? 'Reviewed \u2713' : 'Mark reviewed';
+          }
+        });
+        reviewText.textContent = done + ' / ' + sectionIds.length;
+        reviewFill.style.width = ((done / sectionIds.length) * 100) + '%';
+        storeSet('pdb_reviewed', JSON.stringify(reviewedMap));
+      }
+
+      sectionIds.forEach(function (id) {
+        var cb = document.querySelector('[data-review-sec="' + id + '"]');
+        var btn = document.querySelector('[data-review-btn="' + id + '"]');
+        if (cb) {
+          cb.addEventListener('change', function () {
+            reviewedMap[id] = cb.checked;
+            syncReviewedUI();
+          });
+        }
+        if (btn) {
+          btn.addEventListener('click', function () {
+            reviewedMap[id] = !reviewedMap[id];
+            syncReviewedUI();
+          });
+        }
+      });
+      syncReviewedUI();
+
+      /* Yellow box jumper */
+      var yellowBoxes = Array.prototype.slice.call(document.querySelectorAll('[data-yellow-box]'));
+      var yellowJumpBtn = document.getElementById('yellowJumpBtn');
+      var yellowCounter = document.getElementById('yellowCounter');
+      var yellowIndex = -1;
+
+      yellowCounter.textContent = '0 / ' + yellowBoxes.length;
+      yellowJumpBtn.addEventListener('click', function () {
+        if (!yellowBoxes.length) return;
+        yellowIndex = (yellowIndex + 1) % yellowBoxes.length;
+        var box = yellowBoxes[yellowIndex];
+        yellowCounter.textContent = (yellowIndex + 1) + ' / ' + yellowBoxes.length;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        box.classList.remove('pulse');
+        void box.offsetWidth;
+        box.classList.add('pulse');
+        setTimeout(function () { box.classList.remove('pulse'); }, 900);
+        if (window.innerWidth <= 960) setSidebarOpen(false);
+      });
+
+      /* In-page search & highlight (without hiding any content) */
+      var mainContent = document.getElementById('mainContent');
+      var searchInput = document.getElementById('searchInput');
+      var searchClear = document.getElementById('searchClear');
+      var searchCount = document.getElementById('searchCount');
+      var searchPrev = document.getElementById('searchPrev');
+      var searchNext = document.getElementById('searchNext');
+      var searchHits = [];
+      var hitIndex = -1;
+
+      function clearHighlights() {
+        var marks = mainContent.querySelectorAll('mark.search-hit');
+        for (var i = 0; i < marks.length; i++) {
+          var mark = marks[i];
+          var parent = mark.parentNode;
+          parent.replaceChild(document.createTextNode(mark.textContent), mark);
+          parent.normalize();
+        }
+        searchHits = [];
+        hitIndex = -1;
+      }
+
+      function focusHit(idx) {
+        if (!searchHits.length) return;
+        searchHits.forEach(function (m) { m.classList.remove('current'); });
+        hitIndex = (idx + searchHits.length) % searchHits.length;
+        var cur = searchHits[hitIndex];
+        cur.classList.add('current');
+        cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        searchCount.textContent = (hitIndex + 1) + ' / ' + searchHits.length + ' matches';
+      }
+
+      function runSearch() {
+        clearHighlights();
+        var q = searchInput.value.trim();
+        if (!q) {
+          searchCount.textContent = 'Type to highlight';
+          searchPrev.disabled = true;
+          searchNext.disabled = true;
+          return;
+        }
+
+        var lowerQ = q.toLowerCase();
+        var walker = document.createTreeWalker(mainContent, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            var p = node.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            if (p.closest('button, .step-controls, .code-head, script, style')) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        var textNodes = [];
+        var current;
+        while ((current = walker.nextNode())) {
+          textNodes.push(current);
+        }
+
+        textNodes.forEach(function (node) {
+          var text = node.nodeValue;
+          var lower = text.toLowerCase();
+          var pos = lower.indexOf(lowerQ);
+          if (pos === -1) return;
+
+          var frag = document.createDocumentFragment();
+          var last = 0;
+          while (pos !== -1) {
+            if (pos > last) {
+              frag.appendChild(document.createTextNode(text.slice(last, pos)));
+            }
+            var mark = document.createElement('mark');
+            mark.className = 'search-hit';
+            mark.textContent = text.slice(pos, pos + q.length);
+            frag.appendChild(mark);
+            searchHits.push(mark);
+            last = pos + q.length;
+            pos = lower.indexOf(lowerQ, last);
+          }
+          if (last < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(last)));
+          }
+          node.parentNode.replaceChild(frag, node);
+        });
+
+        if (searchHits.length) {
+          searchPrev.disabled = false;
+          searchNext.disabled = false;
+          focusHit(0);
+        } else {
+          searchCount.textContent = '0 matches';
+          searchPrev.disabled = true;
+          searchNext.disabled = true;
+        }
+      }
+
+      searchInput.addEventListener('input', runSearch);
+      searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && searchHits.length) {
+          e.preventDefault();
+          focusHit(e.shiftKey ? hitIndex - 1 : hitIndex + 1);
+        }
+      });
+      searchPrev.addEventListener('click', function () { focusHit(hitIndex - 1); });
+      searchNext.addEventListener('click', function () { focusHit(hitIndex + 1); });
+      searchClear.addEventListener('click', function () {
+        searchInput.value = '';
+        runSearch();
+        searchInput.focus();
+      });
+
+      /* Copy SQL buttons */
+      var copyButtons = Array.prototype.slice.call(document.querySelectorAll('[data-copy-target]'));
+      copyButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetEl = document.getElementById(btn.getAttribute('data-copy-target'));
+          if (!targetEl) return;
+          var text = targetEl.textContent;
+          function markCopied() {
+            var old = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+              fallbackCopy(text, markCopied);
+            });
+          } else {
+            fallbackCopy(text, markCopied);
+          }
+        });
+      });
+
+      function fallbackCopy(text, cb) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          cb();
+        } catch (e) {
+          /* ignore */
+        }
+        document.body.removeChild(ta);
+      }
+
+      /* Section 4.1 Step-through highlighter (all original text always visible) */
+      var step = 0;
+      var maxStep = 3;
+      var stepStatus = document.getElementById('stepStatus');
+      var stepBack = document.getElementById('stepBack');
+      var stepNext = document.getElementById('stepNext');
+      var stepReset = document.getElementById('stepReset');
+      var stepCard1 = document.getElementById('stepCard1');
+      var stepText1 = document.getElementById('stepText1');
+      var stepCard2 = document.getElementById('stepCard2');
+      var stepStmt2 = document.getElementById('stepStmt2');
+      var stepStmt3 = document.getElementById('stepStmt3');
+
+      var stepLabels = [
+        'Step-through: All visible (0 / 3)',
+        'Step 1 / 3: Correlated subquery (naive O(n\u00B2) scan)',
+        'Step 2 / 3: Compute each maximum once into TEMP',
+        'Step 3 / 3: Join EMPLOYEE with TEMP'
+      ];
+
+      function renderStep(shouldScroll) {
+        stepCard1.classList.toggle('step-active-card', step === 1);
+        stepText1.classList.toggle('step-active-text', step === 1);
+        stepCard2.classList.toggle('step-active-card', step === 2 || step === 3);
+        stepStmt2.classList.toggle('step-active-stmt', step === 2);
+        stepStmt3.classList.toggle('step-active-stmt', step === 3);
+
+        stepStatus.textContent = stepLabels[step];
+        stepBack.disabled = step === 0;
+        stepNext.disabled = step === maxStep;
+        stepReset.disabled = step === 0;
+
+        if (shouldScroll) {
+          if (step === 1) stepCard1.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (step === 2) stepStmt2.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (step === 3) stepStmt3.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+
+      stepNext.addEventListener('click', function () {
+        if (step < maxStep) { step++; renderStep(true); }
+      });
+      stepBack.addEventListener('click', function () {
+        if (step > 0) { step--; renderStep(true); }
+      });
+      stepReset.addEventListener('click', function () {
+        step = 0; renderStep(false);
+      });
+      renderStep(false);
+    })();
+  </script>
+</body>
+</html>
